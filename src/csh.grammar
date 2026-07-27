@@ -1,0 +1,311 @@
+// The C shell, for the Lezer parser system.
+//
+// csh is not a dialect of the shell command language. It shares the word
+// layer, the quoting, the pipelines and the redirections, and replaces
+// everything above them: `if` takes an expression rather than a list of
+// commands, arithmetic is a command of its own spelled `@`, a loop ends with
+// `end` rather than `done`, and there are no functions at all.
+//
+// The word layer is the same three questions the sh grammar in this package
+// answers in `csh-tokens.ts`, and for the same reasons.
+//
+//   * A word is a run of pieces that touch, closed by a token of no width
+//     produced where the shell would end one.
+//
+//   * A reserved word is only reserved where a command may start, so `echo
+//     end` prints a word and the `end` on its own line closes the loop.
+//
+//   * A newline ends a command where a command can end, and is skipped
+//     everywhere else.
+//
+// What csh adds to those is an expression language. `if`, `while` and `@` all
+// take one, and it is the C operator table rather than anything the shell
+// command language has: `==` and `!=` compare, `=~` matches a pattern, and a
+// command in braces stands for the status it exits with.
+
+@precedence {
+  pipe @left,
+  andor @left,
+
+  // The expression language, tightest binding first, which is the order the
+  // C operator table is usually written in upside down.
+  exprUnary,
+  exprMul @left,
+  exprAdd @left,
+  exprShift @left,
+  exprRelate @left,
+  exprEqual @left,
+  exprBitAnd @left,
+  exprBitXor @left,
+  exprBitOr @left,
+  exprAnd @left,
+  exprOr @left,
+
+  // An `else if` continues the conditional it is written in, and is preferred
+  // to a conditional of its own written inside the `else`. Both are spelled
+  // the same and only the second `endif`, which may be pages away, tells them
+  // apart; the chain is what people write.
+  elseIf
+}
+
+@top Script { statement* }
+
+statement { list terminator | Label }
+
+terminator { Terminator | Background | insertedTerminator }
+
+statements { statement+ }
+
+// ── Lists and pipelines ───────────────────────────────────────────────────────
+
+list {
+  command |
+  Pipeline { list !pipe PipeOp list } |
+  LogicalList { list !andor (AndOp | OrOp) list }
+}
+
+command { SimpleCommand | compound Redirect* }
+
+compound {
+  IfStatement |
+  WhileStatement |
+  ForeachStatement |
+  SwitchStatement |
+  RepeatStatement |
+  ArithmeticCommand |
+  SetCommand |
+  Subshell |
+  Group
+}
+
+// ── Simple commands ───────────────────────────────────────────────────────────
+
+SimpleCommand { CommandName commandSuffix* }
+
+commandSuffix { Word | Redirect }
+
+// `>&` and `>>&` send the error output along with the ordinary output, which
+// is the redirection csh has and the shell command language does not.
+Redirect { RedirectOp Word }
+
+// ── Compound commands ─────────────────────────────────────────────────────────
+
+Subshell { "(" statements ")" }
+
+Group { GroupOpen statements GroupClose }
+
+// `if (expr) then` opens a block that `endif` closes, and `if (expr) command`
+// is a whole conditional on one line. The second is why the condition is
+// parenthesised: nothing else says where it ends.
+IfStatement {
+  If expr Then statements elseTail? Endif |
+  If expr ShortCommand
+}
+
+// The one-line form takes a command's name and its words. A redirection after
+// the condition belongs to the conditional, and `command { compound Redirect* }`
+// above already reads it that way, which renders the same.
+ShortCommand { CommandName Word* }
+
+elseTail {
+  ElseClause { Else statements } |
+  ElifClause { Else !elseIf If expr Then statements elseTail? }
+}
+
+WhileStatement { While expr statements End }
+
+// `foreach x (a b c)`. The list is words, not an expression, which is why it
+// is the one parenthesis here that does not hold one.
+ForeachStatement { Foreach VariableName WordList statements End }
+
+WordList { "(" Word* ")" }
+
+// `repeat 3 echo hi` runs the command that many times.
+RepeatStatement { Repeat Word ShortCommand }
+
+SwitchStatement { Switch expr CaseClause* DefaultClause? Endsw }
+
+// `case a:` and `default:`. The colon is part of the label rather than a token
+// of its own, because a colon is an ordinary letter in a csh word and `a:` is
+// one of them.
+CaseClause { Case Word statements? }
+
+DefaultClause { Default statements? }
+
+// ── The expression language ───────────────────────────────────────────────────
+
+// `@ i = 1`, `@ i += 2` and `@ i++`. The name may be subscripted, because csh
+// arrays are assigned one element at a time.
+ArithmeticCommand {
+  At VariableName (AssignOp expr | IncDecOp)
+}
+
+// `set x = 1`, `set x=(a b c)`, `set x[2] = c`, and `set` on its own, which
+// lists what is set. The first word is a name being defined and the rest are
+// ordinary words, `=` included: csh writes the `=` either side of a space, so
+// making it a token of its own would take it out of `x=` where there is none.
+SetCommand { (Set | Setenv | Unset | Alias) (VariableName setArg*)? }
+
+setArg { Word | WordList }
+
+// A number is only a number in here. `echo 1` passes a word and `@ n = 1`
+// adds one, and outside an expression csh has no numbers at all, so the token
+// is a piece of an expression's word rather than of every word.
+expr {
+  ExprWord |
+  // `{ cmd }` is the status the command exits with, which is how a condition
+  // asks whether something worked.
+  CommandValue { GroupOpen statements GroupClose } |
+  FileTest { FileTestOp ExprWord } |
+  ExprGroup { "(" expr ")" } |
+  ExprUnary { !exprUnary (NotOp | BitNotOp | AddOp) expr } |
+  ExprBinary {
+    expr !exprMul MulOp expr |
+    expr !exprAdd AddOp expr |
+    expr !exprShift ShiftOp expr |
+    expr !exprRelate RelateOp expr |
+    expr !exprEqual (EqualOp | MatchOp) expr |
+    expr !exprBitAnd BitAndOp expr |
+    expr !exprBitXor BitXorOp expr |
+    expr !exprBitOr BitOrOp expr |
+    expr !exprAnd AndOp expr |
+    expr !exprOr OrOp expr
+  }
+}
+
+// ── Words ─────────────────────────────────────────────────────────────────────
+
+@skip {} {
+  Word { wordPart+ wordEnd }
+  CommandName { wordPart+ wordEnd }
+  VariableName { wordPart+ wordEnd }
+  ExprWord { (wordPart | Number)+ wordEnd }
+
+  String { '"' stringPart* '"' }
+
+  // `${name}`, `${name[1-2]}` and `${#name}`. csh has none of the shell's
+  // `${x:-default}` family; what it has instead are the modifiers below.
+  ParameterExpansion { "${" ParamOp? ParamName Subscript? Modifier* "}" }
+
+  // The same expansion again, for use in an expression. A rule may only be
+  // reached from one skipping context, and an expression is the other one.
+  Subscript { "[" subscriptPart* "]" }
+}
+
+wordPart {
+  wordText |
+  Glob |
+  Escape |
+  LineContinuation |
+  String |
+  RawString |
+  SimpleExpansion |
+  ParameterExpansion |
+  Backtick |
+  Dollar
+}
+
+stringPart { stringText | Escape | SimpleExpansion | ParameterExpansion | Backtick | Dollar }
+
+subscriptPart { subscriptText | SimpleExpansion | ParameterExpansion | Backtick }
+
+@skip { space | Comment | HeredocBody | blankLine }
+
+// ── Tokens from the tokenizer ─────────────────────────────────────────────────
+
+@external tokens reservedWords from "./csh-tokens" {
+  If[@name="if"],
+  Then[@name="then"],
+  Else[@name="else"],
+  Endif[@name="endif"],
+  While[@name="while"],
+  Foreach[@name="foreach"],
+  End[@name="end"],
+  Switch[@name="switch"],
+  Case[@name="case"],
+  Default[@name="default"],
+  Endsw[@name="endsw"],
+  Repeat[@name="repeat"],
+  Set[@name="set"],
+  Setenv[@name="setenv"],
+  Unset[@name="unset"],
+  Alias[@name="alias"],
+  At[@name="@"],
+  GroupOpen[@name="{"],
+  GroupClose[@name="}"]
+}
+
+@external tokens labels from "./csh-tokens" { Label }
+
+@external tokens terminators from "./csh-tokens" { Terminator, insertedTerminator, blankLine }
+
+@external tokens heredocs from "./csh-tokens" { HeredocBody }
+
+@external tokens comments from "./csh-tokens" { Comment }
+
+@external tokens words from "./csh-tokens" { wordEnd, LineContinuation }
+
+// Every operator an expression is made of. Each is an ordinary letter in a
+// word as well, so each is produced only where the parser has room for it.
+@external tokens expressionOps from "./csh-tokens" {
+  AssignOp, IncDecOp, EqualOp, MatchOp, RelateOp, ShiftOp, AddOp, MulOp,
+  BitAndOp, BitXorOp, BitOrOp, NotOp, BitNotOp, FileTestOp, AndOp, OrOp, Number
+}
+
+// ── Tokens ────────────────────────────────────────────────────────────────────
+
+@tokens {
+  // A backslash before a newline joins the lines. Where it stands apart from a
+  // word it is nothing but space, and where it touches one it is a piece of it,
+  // which the tokenizer decides because only a token can be both.
+  space { $[ \t\r]+ | "\\" $[ \t\r]* "\n" }
+
+  // A `+` or a `-` may stand on its own, so that a tokenizer looking at `@ n++`
+  // is asked where the word ends rather than handed one that already swallowed
+  // the increment. Both are ordinary letters in a word and both stay in one.
+  wordText { ![ \t\r\n;&|()<>"'`$\\*?{}+-]+ | $[+-] }
+
+  stringText { !["\\$`
+]+ }
+
+  subscriptText { ![\]$`
+]+ }
+
+  Glob { $[*?] }
+
+  Escape { "\\" ![] }
+
+  RawString { "'" !['
+]* "'" }
+
+  Backtick { "`" (![\\`] | "\\" ![])* "`" }
+
+  // `$name`, `$0`, `$*`, `$$`, and `$<`, which reads a line from the terminal.
+  SimpleExpansion { "$" ($[a-zA-Z_] $[a-zA-Z0-9_]* | $[0-9] | $[*$<?#]) }
+
+  Dollar { "$" }
+
+  ParamName { $[a-zA-Z_] $[a-zA-Z0-9_]* | $[0-9]+ }
+
+  // `${#name}` is how many words the variable holds and `${?name}` whether it
+  // is set at all.
+  ParamOp { "#" | "?" }
+
+  // `$path:h` is the head of a path, `:t` the tail, `:r` the root, `:e` the
+  // extension and `:q` the whole thing kept out of the way of word splitting.
+  // `:gs/a/b/` substitutes, and the delimiter is whatever follows the `s`.
+  Modifier { ":" "g"? ($[htrequx] | $[s] ![
+]*) }
+
+  RedirectOp { ">>&" | ">>" | ">&" | ">!" | ">" | "<<" | "<" }
+
+  PipeOp { "|&" | "|" }
+  Background { "&" }
+
+  "(" ")" "[" "]" '"' "${"
+
+  @precedence { space, Escape }
+  @precedence { "${", SimpleExpansion, Dollar }
+}
+
+@detectDelim

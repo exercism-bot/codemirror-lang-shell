@@ -1,0 +1,82 @@
+# Arithmetic is a command of its own, spelled `@`
+
+@ n = 1
+@ n += 2
+@ n++
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,AssignOp,ExprWord(Number)),Terminator,ArithmeticCommand("@",VariableName,AssignOp,ExprWord(Number)),Terminator,ArithmeticCommand("@",VariableName,IncDecOp))
+
+# An increment ends the name it follows, and a plus in a word does not
+
+@ n++
+echo a++
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,IncDecOp),Terminator,SimpleCommand(CommandName,Word))
+
+# Multiplication binds tighter than addition
+
+@ n = 1 + 2 * 3
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,AssignOp,ExprBinary(ExprWord(Number),AddOp,ExprBinary(ExprWord(Number),MulOp,ExprWord(Number)))))
+
+# Comparison binds looser than arithmetic, as it does in C
+
+@ n = $x % 15 == 0
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,AssignOp,ExprBinary(ExprBinary(ExprWord(SimpleExpansion),MulOp,ExprWord(Number)),EqualOp,ExprWord(Number))))
+
+# Parentheses group an expression the same way they do a list of commands
+
+@ n = ($a + $b) / 2
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,AssignOp,ExprBinary(ExprGroup("(",ExprBinary(ExprWord(SimpleExpansion),AddOp,ExprWord(SimpleExpansion)),")"),MulOp,ExprWord(Number))))
+
+# The bitwise operators keep the C table's order
+
+@ n = $a << 2 | $b & 3
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,AssignOp,ExprBinary(ExprBinary(ExprWord(SimpleExpansion),ShiftOp,ExprWord(Number)),BitOrOp,ExprBinary(ExprWord(SimpleExpansion),BitAndOp,ExprWord(Number)))))
+
+# A unary operator takes what follows it
+
+@ n = ! $x
+
+==>
+
+Script(ArithmeticCommand("@",VariableName,AssignOp,ExprUnary(NotOp,ExprWord(SimpleExpansion))))
+
+# `{ cmd }` in an expression stands for the status the command exits with
+
+if ({ grep -q foo file }) echo yes
+
+==>
+
+Script(IfStatement(if,ExprGroup("(",CommandValue("{",SimpleCommand(CommandName,Word,Word,Word),"}"),")"),ShortCommand(CommandName,Word)))
+
+# A file test asks something about a name
+
+if (-e $file) echo there
+
+==>
+
+Script(IfStatement(if,ExprGroup("(",FileTest(FileTestOp,ExprWord(SimpleExpansion)),")"),ShortCommand(CommandName,Word)))
+
+# A number is a number only inside an expression
+
+echo 1
+
+==>
+
+Script(SimpleCommand(CommandName,Word))

@@ -1,3 +1,25 @@
+## Unreleased
+
+### New features
+
+The shell grammar reads zsh: the expansion flags in `${(kv@)h}`, an expansion
+whose name is another expansion, `$#array`, several names in one `for`, a list
+in parentheses, the short forms that drop the `do` and the `then`, and the
+qualifier in `*.txt(D)`. There is no dialect switch, the way this package's AWK
+grammar reads gawk.
+
+It reads ksh93's compound types too. Which of an array and a compound value a
+`=(` opens is decided by looking for a `;` inside it, since that is a syntax
+error in one and the punctuation between two commands in the other.
+
+The C shell has a grammar of its own, `cshLanguage`, with the expression
+language `if`, `while` and `@` take, the switch and foreach statements, `set`
+and `setenv`, and the modifiers a variable is hung with. It is not a dialect of
+the shell command language and is not read as one.
+
+The corpus of 754 Rosetta Code shell scripts now parses 93.50% clean, up from
+90.58%, and 12 of its 13 csh files parse clean under the csh grammar.
+
 ## 0.1.0 (2026-07-27)
 
 ### First release

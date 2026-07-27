@@ -4,6 +4,7 @@
 // grammar author usually has their own test cases and nothing else.
 //
 //   node test/corpus.ts path/to/shell/scripts
+//   node test/corpus.ts path/to/csh/scripts --csh
 //
 // No corpus ships with the package. Ours is 754 scripts from Rosetta Code,
 // which are CC BY-SA and cannot be redistributed under this package's licence,
@@ -11,17 +12,25 @@
 // directory, so putting zsh in one subdirectory and POSIX sh in another tells
 // you which of the two is dragging the total down.
 
-import {parser} from "../dist/index.js"
+import {parser, cshParser} from "../dist/index.js"
 import {readdirSync, readFileSync, statSync} from "fs"
 import {basename, dirname, join} from "path"
 
-const root = process.argv[2]
+const args = process.argv.slice(2)
+const csh = args.includes("--csh")
+const root = args.find(a => !a.startsWith("--"))
 if (!root) {
-  console.error("usage: node test/corpus.ts <directory of shell scripts>")
+  console.error("usage: node test/corpus.ts <directory of shell scripts> [--csh]")
   process.exit(1)
 }
 
-const extensions = [".sh", ".bash", ".ksh", ".zsh", ".command"]
+// The C shell has a grammar of its own, so it has a corpus of its own, and the
+// two are counted apart. A file written for one is an error under the other,
+// which is the point of them being two grammars.
+const grammar = csh ? cshParser : parser
+const extensions = csh
+  ? [".csh", ".tcsh", ".sh"]
+  : [".sh", ".bash", ".ksh", ".zsh", ".command"]
 
 function shellFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(entry => {
@@ -50,7 +59,7 @@ const started = Date.now()
 for (const file of files) {
   const source = readFileSync(file, "utf8")
   totalBytes += source.length
-  const tree = parser.parse(source)
+  const tree = grammar.parse(source)
   let errors = 0,
     firstAt = -1
   tree.iterate({

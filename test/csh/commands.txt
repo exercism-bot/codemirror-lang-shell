@@ -1,0 +1,57 @@
+# A command is a name and its words
+
+echo hello world
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))
+
+# A pipeline is left-leaning, as the shell reads it
+
+ls -l | sort | head -3
+
+==>
+
+Script(Pipeline(Pipeline(SimpleCommand(CommandName,Word),PipeOp,SimpleCommand(CommandName)),PipeOp,SimpleCommand(CommandName,Word)))
+
+# `&&` and `||` are the same shape as the shell's
+
+grep foo file && echo found || echo missing
+
+==>
+
+Script(LogicalList(LogicalList(SimpleCommand(CommandName,Word,Word),AndOp,SimpleCommand(CommandName,Word)),OrOp,SimpleCommand(CommandName,Word)))
+
+# `>&` sends the error output along with the ordinary output
+
+cat < in.txt >& out.txt
+
+==>
+
+Script(SimpleCommand(CommandName,Redirect(RedirectOp,Word),Redirect(RedirectOp,Word)))
+
+# A comment runs to the end of its line
+
+# a comment
+echo done
+
+==>
+
+Script(Comment,SimpleCommand(CommandName,Word))
+
+# `goto` jumps to a name and a colon on a line of its own
+
+done:
+  echo here
+
+==>
+
+Script(Label,SimpleCommand(CommandName,Word))
+
+# A reserved word is only reserved where a command may start
+
+echo end
+
+==>
+
+Script(SimpleCommand(CommandName,Word))

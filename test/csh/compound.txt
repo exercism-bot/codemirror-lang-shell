@@ -1,0 +1,90 @@
+# `if (expr) then` opens a block that `endif` closes
+
+if ($#argv < 1) then
+  echo "usage: $0 file"
+  exit 1
+endif
+
+==>
+
+Script(IfStatement(if,ExprGroup("(",ExprBinary(ExprWord(SimpleExpansion),RelateOp,ExprWord(Number)),")"),then,SimpleCommand(CommandName,Word(String("\"",SimpleExpansion,"\""))),Terminator,SimpleCommand(CommandName,Word),Terminator,endif))
+
+# Without a `then` the conditional is one command and ends with it
+
+if ($x == 1) echo one
+
+==>
+
+Script(IfStatement(if,ExprGroup("(",ExprBinary(ExprWord(SimpleExpansion),EqualOp,ExprWord(Number)),")"),ShortCommand(CommandName,Word)))
+
+# An `else if` continues the conditional rather than opening one
+
+if (-e $file) then
+  cat $file
+else if (-d $file) then
+  ls $file
+else
+  echo missing
+endif
+
+==>
+
+Script(IfStatement(if,ExprGroup("(",FileTest(FileTestOp,ExprWord(SimpleExpansion)),")"),then,SimpleCommand(CommandName,Word(SimpleExpansion)),Terminator,ElifClause(else,if,ExprGroup("(",FileTest(FileTestOp,ExprWord(SimpleExpansion)),")"),then,SimpleCommand(CommandName,Word(SimpleExpansion)),Terminator,ElseClause(else,SimpleCommand(CommandName,Word),Terminator)),endif))
+
+# A loop ends with `end`, where the shell command language says `done`
+
+while ($i < 10)
+  @ i++
+end
+
+==>
+
+Script(WhileStatement(while,ExprGroup("(",ExprBinary(ExprWord(SimpleExpansion),RelateOp,ExprWord(Number)),")"),ArithmeticCommand("@",VariableName,IncDecOp),Terminator,end))
+
+# `foreach` takes a list of words, which is the one parenthesis holding no expression
+
+foreach f (*.txt)
+  echo $f
+end
+
+==>
+
+Script(ForeachStatement(foreach,VariableName,WordList("(",Word(Glob),")"),SimpleCommand(CommandName,Word(SimpleExpansion)),Terminator,end))
+
+# A case label keeps its colon, because a colon is an ordinary letter in a word
+
+switch ($x)
+case a*:
+  echo letter
+  breaksw
+default:
+  echo other
+endsw
+
+==>
+
+Script(SwitchStatement(switch,ExprGroup("(",ExprWord(SimpleExpansion),")"),CaseClause(case,Word(Glob),SimpleCommand(CommandName,Word),Terminator,SimpleCommand(CommandName),Terminator),DefaultClause(default,SimpleCommand(CommandName,Word),Terminator),endsw))
+
+# `repeat` runs one command a number of times
+
+repeat 3 echo hi
+
+==>
+
+Script(RepeatStatement(repeat,Word,ShortCommand(CommandName,Word)))
+
+# Braces group commands and parentheses run them apart
+
+{ echo a ; echo b }
+
+==>
+
+Script(Group("{",SimpleCommand(CommandName,Word),Terminator,SimpleCommand(CommandName,Word),"}"))
+
+# A redirection after a compound command belongs to the whole of it
+
+( cd /tmp ; ls ) > out
+
+==>
+
+Script(Subshell("(",SimpleCommand(CommandName,Word),Terminator,SimpleCommand(CommandName),")"),Redirect(RedirectOp,Word))

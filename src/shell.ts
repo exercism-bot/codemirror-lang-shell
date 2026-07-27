@@ -158,3 +158,8 @@ export function shell() {
 }
 
 export {parser}
+
+// The C shell is a language of its own rather than a dialect of this one, so
+// it has a grammar of its own in this package and answers to a name like any
+// other shell.
+export {cshLanguage, cshCompletion, cshParser} from "./csh.js"

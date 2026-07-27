@@ -1,0 +1,67 @@
+# A brace expansion may ask how many words a variable holds, or whether it is set
+
+echo ${name} ${#argv} ${?x}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParamName)),Word(ParameterExpansion("${",ParamOp,ParamName)),Word(ParameterExpansion("${",ParamOp,ParamName))))
+
+# A backslash before a newline is space where it stands apart from a word
+
+grep foo \
+  bar
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))
+
+# And a piece of the word where it touches one
+
+echo foo\
+bar
+
+==>
+
+Script(SimpleCommand(CommandName,Word(LineContinuation)))
+
+# A backslash before anything else escapes it
+
+echo a\ b
+
+==>
+
+Script(SimpleCommand(CommandName,Word(Escape)))
+
+# A backtick holds a command whose output stands in for it
+
+echo "a `date` b"
+
+==>
+
+Script(SimpleCommand(CommandName,Word(String("\"",Backtick,"\""))))
+
+# A colon is an ordinary letter in a word
+
+set macList = (88:53:2E)
+
+==>
+
+Script(SetCommand(set,VariableName,Word,WordList("(",Word,")")))
+
+# A heredoc's body is read by the tokenizer, not the grammar
+
+cat << EOF
+hello $name
+EOF
+
+==>
+
+Script(SimpleCommand(CommandName,Redirect(RedirectOp,Word)),Terminator,HeredocBody)
+
+# Single quotes take everything as it stands
+
+echo 'raw $x'
+
+==>
+
+Script(SimpleCommand(CommandName,Word(RawString)))

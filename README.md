@@ -63,6 +63,33 @@ the prompt still in them, program output saved as source, and files the wiki
 mangled, where a tab under a `<<-` became spaces or a quote became a
 typographic one.
 
+### The C shell
+
+csh is not a dialect of the shell command language and does not share a grammar
+with it here. It shares the word layer, the quoting, the pipelines and the
+redirections, and replaces everything above them: `if` takes an expression
+rather than a list of commands, arithmetic is a command of its own spelled `@`,
+a loop ends with `end` rather than `done`, and there are no functions at all.
+So it has a grammar of its own in this package, `csh.grammar`, built from the
+same three questions and answering to a name of its own.
+
+What it adds is an expression language, and it is the C operator table rather
+than anything the shell has: `==` and `!=` compare, `=~` matches a pattern,
+`-e` and its relatives ask about a file, and `{ cmd }` stands for the status a
+command exits with. The precedence is C's, so `$n % 15 == 0` is the remainder
+compared against nothing else.
+
+Two of its questions have no counterpart on the sh side. A number is a number
+only inside an expression, because `echo 1` passes a word and csh has no
+numbers anywhere else. And `@ n++` ends the name before the `++` where `echo
+a++` does not, which cannot be asked of the parser, since the word the operator
+would follow has not been reduced yet; it is asked of the text instead, which
+says the same thing.
+
+Of the 13 csh files in the corpus, 12 parse with no error node. The one that
+does not is an `alias` whose body is a whole csh program inside a raw string,
+escaped a character at a time.
+
 ## What a tokenizer has to settle
 
 Shell is not a language of expressions with a few strings in it. It is a
@@ -162,10 +189,14 @@ reserved words, the shell builtins and the variables the shell sets.
 grammar on its own, without the highlighting props and without the re-entry
 into backticks; `shellLanguage.parser` is the one an editor runs.
 
+`cshLanguage`, `cshCompletion` and `cshParser` are the same three things for
+the C shell.
+
 ## Testing it on your own code
 
 ```
 node test/corpus.ts path/to/your/scripts
+node test/corpus.ts path/to/your/csh/scripts --csh
 ```
 
 It prints the files that failed, the first line of each that did, and the
