@@ -1,0 +1,525 @@
+// Shell grammar for the Lezer parser system.
+//
+// Written against the shell command language in IEEE 1003.1, with the bash
+// extensions that are everywhere in practice: `[[ ]]`, `(( ))`, `$(( ))`,
+// arrays, process substitution, `&>` and here-strings.
+//
+// Shell is not a language of expressions with a few strings in it. It is a
+// language of words, and nearly every hard question here is about where a word
+// begins and ends. Four of them are settled in tokens.ts by asking the parser
+// what it has room for.
+//
+//   * A word is a run of pieces that touch. `foo"bar"$baz` is one argument and
+//     `foo "bar" $baz` is three, so the pieces of a word are parsed with
+//     nothing skipped between them, and the word is closed by `wordEnd`, a
+//     token of no width the tokenizer produces where the shell ends a word: at
+//     whitespace or at one of `; & | ( ) < >`.
+//
+//   * A reserved word is only reserved where a command may start. `if` opens a
+//     conditional and `echo if` prints two letters, and the difference is
+//     nothing but position. A command cannot start until the one before it has
+//     been terminated, so the parser has room for `done` after a `;` and not
+//     after `echo`, which is the whole rule.
+//
+//   * A newline ends a command where a command can end, and is skipped
+//     everywhere else. That covers every place a line may be broken without a
+//     marker: after `|`, `&&`, `do`, `then`, `else`, `{` or `(`.
+//
+//   * A heredoc's body is nowhere near the `<<` that promised it. The body is
+//     read at the newline that follows, by looking back over the line that just
+//     ended, and is then skipped like whitespace.
+//
+// The comment rule falls out of the first of those and needs no code of its
+// own: `#` opens a comment only where a word could start, and nothing is
+// skipped inside a word, so `a#b` is one word and `a #b` is a word and a
+// comment.
+
+@precedence {
+  // Command lists. `!` and `time` take a whole pipeline and are taken in turn
+  // by `&&`, so that `! a | b` negates what the pipeline returned.
+  pipe @left,
+  negate,
+  timed,
+  andor @left,
+
+  // `[[ ]]`.
+  condNot,
+  condMatch @left,
+  condCompare @left,
+  condAnd @left,
+  condOr @left,
+
+  // `$(( ))`, `(( ))` and the C-style `for` header.
+  arithPostfix,
+  arithPrefix,
+  arithPower @right,
+  arithMul @left,
+  arithAdd @left,
+  arithShift @left,
+  arithRelate @left,
+  arithEqual @left,
+  arithBitAnd @left,
+  arithBitXor @left,
+  arithBitOr @left,
+  arithAnd @left,
+  arithOr @left,
+  arithTernary @right,
+  arithAssign @right,
+  arithComma @left
+}
+
+@top Script { statement* }
+
+// Every command carries its own terminator. `&` is one of them: `sleep 1 & echo`
+// needs no `;`, because the `&` has already ended the command before it.
+statement { list terminator }
+
+terminator { Terminator | Background | insertedTerminator }
+
+statements { statement+ }
+
+// ── Lists and pipelines ───────────────────────────────────────────────────────
+
+list {
+  command |
+  Pipeline { list !pipe PipeOp list } |
+  LogicalList { list !andor (AndOp | OrOp) list } |
+  Negation { !negate NotOp list } |
+  TimedCommand { !timed Time list }
+}
+
+// A compound command may be redirected as a whole: `while read l; do ...; done < f`
+// hands the file to every command in the loop.
+command {
+  SimpleCommand |
+  compound Redirect*
+}
+
+compound {
+  Subshell |
+  Group |
+  IfStatement |
+  WhileStatement |
+  UntilStatement |
+  ForStatement |
+  ArithmeticForStatement |
+  SelectStatement |
+  CaseStatement |
+  FunctionDefinition |
+  ArithmeticCommand |
+  ConditionalExpression
+}
+
+// ── Simple commands ───────────────────────────────────────────────────────────
+
+// `IFS= read -r line < f`. Assignments and redirections may come before the
+// command name and redirections after it, and a command that is nothing but
+// assignments sets them in the shell it is written in.
+SimpleCommand {
+  commandPrefix+ (CommandName commandSuffix*)? |
+  CommandName commandSuffix*
+}
+
+commandPrefix { Assignment | Redirect }
+
+// No assignment here. `echo a=b` prints `a=b`, because a word only assigns
+// where the command name has not been read yet.
+commandSuffix { Word | Redirect | ArrayAssignment }
+
+// `x=1`, `x+=1`, `arr[i]=1` and `arr=(a b c)`. The name and its `=` are one
+// token, and the tokenizer produces it only where an assignment can stand.
+Assignment { AssignName (noSpace (Word | ArrayLiteral))? }
+
+ArrayAssignment[@name=Assignment] { ArrayAssignName ArrayLiteral }
+
+ArrayLiteral { "(" (Assignment | Word)* ")" }
+
+// ── Redirections ──────────────────────────────────────────────────────────────
+
+// The file descriptor belongs to the operator token, because `echo 2>f` sends
+// standard error to the file and `echo 2 >f` prints a 2. Nothing but the
+// absence of a space tells them apart.
+Redirect { RedirectOp Word }
+
+// ── Compound commands ─────────────────────────────────────────────────────────
+
+Subshell { "(" statements ")" }
+
+Group { GroupOpen statements GroupClose }
+
+IfStatement {
+  If statements
+  Then statements
+  ElifClause*
+  ElseClause?
+  Fi
+}
+
+ElifClause { Elif statements Then statements }
+
+ElseClause { Else statements }
+
+WhileStatement { While statements DoGroup }
+
+UntilStatement { Until statements DoGroup }
+
+DoGroup { Do statements Done }
+
+// ksh writes the body of a `for` as a brace group, and bash goes along with it.
+// Only a `for` may: the head of a `while` is a list of commands, and a brace
+// group after one of those could as easily be the last command in the list.
+loopBody { DoGroup | Group }
+
+// `for f in *.txt`, and `for f` on its own, which walks the positional
+// parameters. What follows the list is a `;` or a newline, or neither when the
+// `do` is on the same line as an empty list.
+ForStatement { For VariableName (In Word*)? terminator? loopBody }
+
+SelectStatement { Select VariableName (In Word*)? terminator? loopBody }
+
+// bash's `for ((i = 0; i < n; i++))`. The two closing parens are separate
+// tokens, so that `for ((i = (n); ; ))` closes its own group first.
+ArithmeticForStatement {
+  For ArithOpen arith? ";" arith? ";" arith? ")" ")" terminator? loopBody
+}
+
+CaseStatement { Case Word In CaseClause* LastCaseClause? Esac }
+
+CaseClause { "("? CasePattern ")" statements? CaseTerminator }
+
+// The last clause may leave its `;;` out, since `esac` ends it just as well.
+// It is a rule of its own because a clause with neither a `;;` nor an `esac`
+// after it would leave the parser unable to say where the next pattern begins.
+LastCaseClause[@name=CaseClause] { "("? CasePattern ")" statements? }
+
+CasePattern { Word (PipeOp Word)* }
+
+// `f() { ... }`, and ksh's `function f { ... }`. The body is a compound
+// command, which is nearly always a group but may be a subshell or a loop.
+FunctionDefinition {
+  FunctionName "(" ")" functionBody |
+  Function FunctionName ("(" ")")? functionBody
+}
+
+functionBody { compound }
+
+// ── The conditional expression ────────────────────────────────────────────────
+
+// `[[ ]]` is not a command but a form of its own, which is why `<` compares
+// strings inside it and redirects outside it, and why `&&` may stand between
+// two tests rather than between two commands.
+ConditionalExpression { CondOpen condition CondClose }
+
+condition {
+  CondPrimary { Word+ } |
+  CondBinary { condition !condCompare CondOp condition } |
+  CondMatch { condition !condMatch CondRegexOp (Regex | Word) } |
+  CondAnd { condition !condAnd AndOp condition } |
+  CondOr { condition !condOr OrOp condition } |
+  CondNegation { !condNot NotOp condition } |
+  CondGroup { "(" condition ")" }
+}
+
+// ── Arithmetic ────────────────────────────────────────────────────────────────
+
+// `(( i++ ))` as a command and `$(( a + b ))` as a word. Inside either, a bare
+// name is a variable, the `$` is optional, and every operator C has is here.
+ArithmeticCommand { ArithOpen arith ")" ")" }
+
+ArithmeticExpansion { "$((" arith ")" ")" }
+
+arith {
+  ArithNumber |
+  ArithBase {
+    ArithBasePrefix
+    (ArithBaseValue | SimpleExpansion | ArithParameterExpansion | ArithCommandSubstitution)
+  } |
+  ArithCall { arithName "(" arith? ")" } |
+  ArithArithmeticExpansion |
+  ArithVariable |
+  ArithString |
+  SimpleExpansion |
+  Backtick |
+  ArithParameterExpansion |
+  ArithCommandSubstitution |
+  ArithGroup { "(" arith ")" } |
+  ArithBinary {
+    arith !arithPower ArithPowerOp arith |
+    arith !arithMul ArithMulOp arith |
+    arith !arithAdd ArithAddOp arith |
+    arith !arithShift ArithShiftOp arith |
+    arith !arithRelate ArithRelateOp arith |
+    arith !arithEqual ArithEqualOp arith |
+    arith !arithBitAnd ArithBitAndOp arith |
+    arith !arithBitXor ArithBitXorOp arith |
+    arith !arithBitOr ArithBitOrOp arith |
+    arith !arithAnd ArithAndOp arith |
+    arith !arithOr ArithOrOp arith
+  } |
+  ArithUnary { !arithPrefix (ArithAddOp | ArithNotOp) arith } |
+  ArithPrefix { !arithPrefix ArithIncDecOp arith } |
+  ArithPostfix { arith !arithPostfix ArithIncDecOp } |
+  ArithTernary { arith !arithTernary "?" arith ":" arith } |
+  ArithAssignment { arith !arithAssign ArithAssignOp arith } |
+  ArithSequence { arith !arithComma "," arith }
+}
+
+ArithVariable { arithName ArithSubscript* }
+
+ArithSubscript { "[" arith "]" }
+
+// ── Words ─────────────────────────────────────────────────────────────────────
+
+// Nothing is skipped in here, so the pieces of a word have to touch.
+@skip {} {
+  // The same body under four names. A command name and a loop variable are
+  // words like any other, and the tree is worth more for saying which is which.
+  Word { wordPart+ wordEnd }
+  CommandName { wordPart+ wordEnd }
+  FunctionName { wordPart+ wordEnd }
+  VariableName { wordPart+ wordEnd }
+
+  String { '"' stringPart* '"' }
+
+  ParameterExpansion {
+    "${" ParamOp? ((ParamName | SpecialParam) Subscript* (ParamOp expansionArg?)?)? "}"
+  }
+
+  // The same expansion again, for use inside `$(( ))`. A rule may only be
+  // reached from one skipping context, and arithmetic is the other one; the
+  // command substitution below is here for the same reason.
+  // A quoted value inside `(( ))`, as in `for ((i = 1; i <= "$n"; i++))`.
+  ArithString[@name=String] { '"' stringPart* '"' }
+
+  ArithParameterExpansion[@name=ParameterExpansion] {
+    "${" ParamOp? ((ParamName | SpecialParam) Subscript* (ParamOp expansionArg?)?)? "}"
+  }
+
+  Subscript { "[" (subscriptPart | Subscript)* "]" }
+
+  // ksh's extended patterns, which bash matches under `shopt -s extglob`.
+  // `@(a|b)` is one of, `*(a)` is any number of, `!(a)` is anything but.
+  ExtGlob { ExtGlobStart extGlobBranch (PipeOp extGlobBranch)* ")" }
+
+  extGlobBranch { wordPart* }
+
+  expansionArg { expansionPart+ }
+}
+
+wordPart {
+  wordText |
+  Glob |
+  ExtGlob |
+  Escape |
+  String |
+  RawString |
+  AnsiString |
+  substitution |
+  ProcessSubstitution |
+  Dollar
+}
+
+stringPart { stringText | Escape | substitution | Dollar }
+
+subscriptPart { subscriptText | substitution }
+
+expansionPart {
+  expansionText |
+  Escape |
+  Glob |
+  String |
+  RawString |
+  substitution |
+  Dollar
+}
+
+substitution {
+  SimpleExpansion |
+  ParameterExpansion |
+  ArithmeticExpansion |
+  CommandSubstitution |
+  Backtick
+}
+
+// These three hold commands rather than text, so they are written outside the
+// block above and get the ordinary skipping back. A word may sit inside a
+// substitution inside a word, as deep as anyone cares to nest it.
+CommandSubstitution { "$(" statements ")" }
+
+ArithCommandSubstitution[@name=CommandSubstitution] { "$(" statements ")" }
+
+ArithArithmeticExpansion[@name=ArithmeticExpansion] { "$((" arith ")" ")" }
+
+ProcessSubstitution { ProcessSubstitutionStart statements ")" }
+
+@skip { space | Comment | HeredocBody | blankLine }
+
+// ── Tokens ────────────────────────────────────────────────────────────────────
+
+@external tokens reservedWords from "./tokens" {
+  If[@name="if"],
+  Then[@name="then"],
+  Elif[@name="elif"],
+  Else[@name="else"],
+  Fi[@name="fi"],
+  For[@name="for"],
+  While[@name="while"],
+  Until[@name="until"],
+  Do[@name="do"],
+  Done[@name="done"],
+  Case[@name="case"],
+  Esac[@name="esac"],
+  In[@name="in"],
+  Function[@name="function"],
+  Select[@name="select"],
+  Time[@name="time"],
+  GroupOpen[@name="{"],
+  GroupClose[@name="}"],
+  CondOpen[@name="[["],
+  CondClose[@name="]]"],
+  NotOp[@name="!"]
+}
+
+@external tokens assignments from "./tokens" { AssignName, ArrayAssignName[@name=AssignName] }
+
+@external tokens regexps from "./tokens" { Regex }
+
+@external tokens terminators from "./tokens" { Terminator, insertedTerminator, blankLine }
+
+@external tokens heredocs from "./tokens" { HeredocBody }
+
+@external tokens comments from "./tokens" { Comment }
+
+@external tokens words from "./tokens" { wordEnd, noSpace }
+
+@external tokens arithCommands from "./tokens" { ArithOpen[@name="(("] }
+
+@tokens {
+  // A newline is not space here. It ends a command, and the tokenizer above
+  // decides which newlines are doing that. A backslash before one is a line
+  // continuation, which is space and nothing else.
+  space { $[ \t\r]+ | "\\" $[ \t\r]* "\n" }
+
+  // Everything that is not a metacharacter, a quote, a `$`, a backslash or a
+  // wildcard. `#`, `=`, `!`, `[`, `]`, `{` and `}` are ordinary letters in a
+  // word; each is special somewhere, and none of them is special here.
+  wordText { ![ \t\r\n;&|()<>"'`$\\*?]+ }
+
+  stringText { ![\\"$`]+ }
+
+  subscriptText { ![\[\]$`]+ }
+
+  expansionText { ![}$`'"\\*?]+ }
+
+  // A `*` and a `?` are marked as the wildcards they are. A bracket expression
+  // is left as text, because `[` is also the name of a command.
+  Glob { $[*?] }
+
+  ExtGlobStart { $[?*+@!] "(" }
+
+  Escape { "\\" ![] }
+
+  RawString { "'" ![']* "'" }
+
+  // The older spelling of `$( )`, read as one token. A backtick cannot hold a
+  // backtick without a backslash in front of it, so there is nothing here for
+  // a grammar to nest.
+  Backtick { "`" (![\\`] | "\\" ![])* "`" }
+
+  AnsiString { "$'" (![\\'] | "\\" ![])* "'" }
+
+  // `$1`, `$@`, `$?`, `$$`, `$!` and `$name`. One token, because the `$` and
+  // what follows it name one thing between them.
+  SimpleExpansion { "$" ($[a-zA-Z_] $[a-zA-Z0-9_]* | $[0-9] | $[@*#?$!\-]) }
+
+  Dollar { "$" }
+
+  ParamName { $[a-zA-Z_.] $[a-zA-Z0-9_.]* | $[0-9]+ }
+
+  // `?` and `-` are missing here because `${x?msg}` and `${x-a}` need them as
+  // operators, and `${?}` is written `$?` by everyone who writes it at all.
+  SpecialParam { $[@*$] }
+
+  // `${x:-a}` uses the default when `x` is unset or empty and `${x-a}` only
+  // when it is unset, which is a distinction the shell cares about and a
+  // parser does not.
+  ParamOp {
+    ":-" | ":=" | ":?" | ":+" | "-" | "=" | "?" | "+" |
+    "##" | "#" | "%%" | "%" | "//" | "/#" | "/%" | "/" |
+    "^^" | "^" | ",," | "," | "!" | ":"
+  }
+
+  // `>>` appends, `>|` writes past `noclobber`, `>&` and `<&` move a
+  // descriptor, `<<<` is a here-string and `<<` opens a heredoc.
+  RedirectOp {
+    $[0-9]* (">>" | ">|" | ">&" | "<&" | "<>" | "<<<" | "<<-" | "<<" | ">" | "<") |
+    "&>>" | "&>" |
+    "{" $[a-zA-Z_] $[a-zA-Z0-9_]* "}" (">>" | ">" | "<")
+  }
+
+  ProcessSubstitutionStart { "<(" | ">(" }
+
+  PipeOp { "|&" | "|" }
+  AndOp { "&&" }
+  OrOp { "||" }
+  Background { "&" }
+
+  CaseTerminator { ";;&" | ";;" | ";&" }
+
+  CondOp { "==" | "!=" | "=" | "<" | ">" | "-" $[a-z] $[a-z] }
+  CondRegexOp { "=~" }
+
+  arithName { $[a-zA-Z_.] $[a-zA-Z0-9_.]* }
+  // A leading dot is a name here rather than a number, because ksh writes the
+  // fields of a variable as `.sh.value` and nobody writes `.5` for a half.
+  ArithNumber { "0" $[xX] $[0-9a-fA-F]+ | $[0-9]+ ("." $[0-9]*)? }
+  // `10#$1` says what base to read a value in. What follows is a run of digits
+  // in that base, which above ten uses letters, or an expansion holding one.
+  ArithBasePrefix { $[0-9]+ "#" }
+  ArithBaseValue { $[0-9a-zA-Z@_]+ }
+  ArithPowerOp { "**" }
+  ArithMulOp { "*" | "/" | "%" }
+  ArithAddOp { "+" | "-" }
+  ArithShiftOp { "<<" | ">>" }
+  ArithRelateOp { "<=" | ">=" | "<" | ">" }
+  ArithEqualOp { "==" | "!=" }
+  ArithBitAndOp { "&" }
+  ArithBitXorOp { "^" }
+  ArithBitOrOp { "|" }
+  ArithAndOp { "&&" }
+  ArithOrOp { "||" }
+  ArithNotOp { "!" | "~" }
+  ArithIncDecOp { "++" | "--" }
+  ArithAssignOp {
+    "=" | "+=" | "-=" | "*=" | "/=" | "%=" | "<<=" | ">>=" | "&=" | "^=" | "|="
+  }
+
+  "$((" "$(" "${" "(" ")" "[" "]" ";" "?" ":" '"'
+
+  // Each of these is a case of one token being able to start another. The
+  // longer match wins on its own where the two differ in length; these say
+  // which one wins where they do not.
+  @precedence { space, Escape }
+  @precedence { RedirectOp, wordText }
+  @precedence { CondRegexOp, CondOp, wordText }
+  @precedence { ArithBasePrefix, ArithNumber, ParamName }
+  @precedence { AnsiString, RawString }
+  @precedence { "$((", "$(", AnsiString, SimpleExpansion, "${", Dollar }
+  @precedence { ExtGlobStart, Glob, wordText }
+  @precedence { ProcessSubstitutionStart, RedirectOp }
+  @precedence { RedirectOp, "(" }
+  @precedence { CaseTerminator, ";" }
+  @precedence { CondRegexOp, CondOp }
+  @precedence { ArithPowerOp, ArithMulOp }
+  @precedence { ArithIncDecOp, ArithAddOp }
+  @precedence { ArithShiftOp, ArithRelateOp }
+  @precedence { ArithAssignOp, ArithShiftOp }
+  @precedence { ArithAssignOp, ArithMulOp }
+  @precedence { ArithAssignOp, ArithAddOp }
+  @precedence { ArithEqualOp, ArithAssignOp }
+  @precedence { ArithAndOp, ArithBitAndOp }
+  @precedence { ArithOrOp, ArithBitOrOp }
+  @precedence { ParamOp, expansionText }
+}
+
+@detectDelim

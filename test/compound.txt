@@ -1,0 +1,124 @@
+# A conditional
+
+if a; then b; else c; fi
+
+==>
+
+Script(IfStatement(if,SimpleCommand(CommandName),Terminator,
+  then,SimpleCommand(CommandName),Terminator,
+  ElseClause(else,SimpleCommand(CommandName),Terminator),fi))
+
+# An elif clause
+
+if a; then b; elif c; then d; fi
+
+==>
+
+Script(IfStatement(if,SimpleCommand(CommandName),Terminator,
+  then,SimpleCommand(CommandName),Terminator,
+  ElifClause(elif,SimpleCommand(CommandName),Terminator,then,SimpleCommand(CommandName),Terminator),fi))
+
+# A while loop, redirected as a whole
+
+while read l; do echo; done < f
+
+==>
+
+Script(WhileStatement(while,SimpleCommand(CommandName,Word),Terminator,
+  DoGroup(do,SimpleCommand(CommandName),Terminator,done)),Redirect(RedirectOp,Word))
+
+# A for loop over a list
+
+for f in *.txt; do echo $f; done
+
+==>
+
+Script(ForStatement(for,VariableName,in,Word(Glob),Terminator,
+  DoGroup(do,SimpleCommand(CommandName,Word(SimpleExpansion)),Terminator,done)))
+
+# A for loop with no list walks the positional parameters
+
+for f; do echo; done
+
+==>
+
+Script(ForStatement(for,VariableName,Terminator,
+  DoGroup(do,SimpleCommand(CommandName),Terminator,done)))
+
+# A C-style for loop
+
+for ((i=0;i<3;i++)); do :; done
+
+==>
+
+Script(ArithmeticForStatement(for,"((",
+  ArithAssignment(ArithVariable,ArithAssignOp,ArithNumber),";",
+  ArithBinary(ArithVariable,ArithRelateOp,ArithNumber),";",
+  ArithPostfix(ArithVariable,ArithIncDecOp),")",")",Terminator,
+  DoGroup(do,SimpleCommand(CommandName),Terminator,done)))
+
+# A case statement, whose last clause may leave its semicolons out
+
+case $x in
+  a|b) echo ab ;;
+  *) echo o
+esac
+
+==>
+
+Script(CaseStatement(case,Word(SimpleExpansion),in,
+  CaseClause(CasePattern(Word,PipeOp,Word),")",SimpleCommand(CommandName,Word),CaseTerminator),
+  CaseClause(CasePattern(Word(Glob)),")",SimpleCommand(CommandName,Word),Terminator),esac))
+
+# A function
+
+f() { echo hi; }
+
+==>
+
+Script(FunctionDefinition(FunctionName,"(",")",
+  Group("{",SimpleCommand(CommandName,Word),Terminator,"}")))
+
+# A function in the other spelling
+
+function f { echo hi; }
+
+==>
+
+Script(FunctionDefinition(function,FunctionName,
+  Group("{",SimpleCommand(CommandName,Word),Terminator,"}")))
+
+# A brace needs no semicolon after a compound command
+
+f() { if x; then y; fi }
+
+==>
+
+Script(FunctionDefinition(FunctionName,"(",")",
+  Group("{",IfStatement(if,SimpleCommand(CommandName),Terminator,
+    then,SimpleCommand(CommandName),Terminator,fi),"}")))
+
+# A subshell
+
+(cd /tmp && ls)
+
+==>
+
+Script(Subshell("(",LogicalList(SimpleCommand(CommandName,Word),AndOp,SimpleCommand(CommandName)),")"))
+
+# A brace group, redirected
+
+{ echo a; } > out
+
+==>
+
+Script(Group("{",SimpleCommand(CommandName,Word),Terminator,"}"),Redirect(RedirectOp,Word))
+
+# A loop keyword is a word where a command cannot start
+
+while true; do echo done; done
+
+==>
+
+Script(WhileStatement(while,SimpleCommand(CommandName),Terminator,
+  DoGroup(do,SimpleCommand(CommandName,Word),Terminator,done)))

@@ -1,0 +1,148 @@
+# A parameter expansion with a default
+
+echo ${x:-d}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParamName,ParamOp))))
+
+# The length of an array
+
+echo ${#a[@]}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParamOp,ParamName,Subscript("[","]")))))
+
+# An expansion inside a string
+
+echo "${arr[@]}"
+
+==>
+
+Script(SimpleCommand(CommandName,Word(String("\"",ParameterExpansion("${",ParamName,Subscript("[","]")),"\""))))
+
+# A string inside a substitution inside a string
+
+echo "$(echo "x")"
+
+==>
+
+Script(SimpleCommand(CommandName,Word(String("\"",
+  CommandSubstitution("$(",SimpleCommand(CommandName,Word(String("\"","\""))),")"),"\""))))
+
+# Both spellings of a command substitution
+
+echo $(date)`date`
+
+==>
+
+Script(SimpleCommand(CommandName,Word(CommandSubstitution("$(",SimpleCommand(CommandName),")"),Backtick)))
+
+# A process substitution
+
+diff <(sort a) <(sort b)
+
+==>
+
+Script(SimpleCommand(CommandName,
+  Word(ProcessSubstitution(ProcessSubstitutionStart,SimpleCommand(CommandName,Word),")")),
+  Word(ProcessSubstitution(ProcessSubstitutionStart,SimpleCommand(CommandName,Word),")"))))
+
+# A heredoc, whose body is read at the newline that follows it
+
+cat <<EOF
+body
+EOF
+
+==>
+
+Script(SimpleCommand(CommandName,Redirect(RedirectOp,Word)),Terminator,HeredocBody)
+
+# A here-string is written where it stands
+
+cat <<<"here"
+
+==>
+
+Script(SimpleCommand(CommandName,Redirect(RedirectOp,Word(String("\"","\"")))))
+
+# Arithmetic
+
+echo $((1 + 2 * 3))
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ArithmeticExpansion("$((",
+  ArithBinary(ArithNumber,ArithAddOp,ArithBinary(ArithNumber,ArithMulOp,ArithNumber)),")",")"))))
+
+# A number in a base of its own
+
+echo $((16#ff))
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ArithmeticExpansion("$((",
+  ArithBase(ArithBasePrefix,ArithBaseValue),")",")"))))
+
+# Arithmetic as a command
+
+(( i++ ))
+
+==>
+
+Script(ArithmeticCommand("((",ArithPostfix(ArithVariable,ArithIncDecOp),")",")"))
+
+# Three parens are a subshell where the last one closes on its own
+
+((( n % 2 == 0 )) && echo even)
+
+==>
+
+Script(Subshell("(",LogicalList(
+  ArithmeticCommand("((",ArithBinary(ArithBinary(ArithVariable,ArithMulOp,ArithNumber),ArithEqualOp,ArithNumber),")",")"),
+  AndOp,SimpleCommand(CommandName,Word)),")"))
+
+# And arithmetic where it does not
+
+(((x += 2) <= 8))
+
+==>
+
+Script(ArithmeticCommand("((",ArithBinary(
+  ArithGroup("(",ArithAssignment(ArithVariable,ArithAssignOp,ArithNumber),")"),
+  ArithRelateOp,ArithNumber),")",")"))
+
+# A conditional expression
+
+[[ -f $x && $y == a* ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondAnd(
+  CondPrimary(Word,Word(SimpleExpansion)),AndOp,
+  CondBinary(CondPrimary(Word(SimpleExpansion)),CondOp,CondPrimary(Word(Glob)))),"]]"))
+
+# The right-hand side of a match is a pattern, not a word
+
+[[ $s =~ ^[0-9]+$ ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondMatch(CondPrimary(Word(SimpleExpansion)),CondRegexOp,Regex),"]]"))
+
+# A negated test
+
+[[ ! -d $d ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondNegation("!",CondPrimary(Word,Word(SimpleExpansion))),"]]"))
+
+# An extended pattern
+
+ls @(a|b).txt
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ExtGlob(ExtGlobStart,PipeOp,")"))))

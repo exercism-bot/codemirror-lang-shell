@@ -1,0 +1,130 @@
+# A command is a name and its arguments
+
+echo hello world
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))
+
+# A word is a run of pieces that touch
+
+echo foo"bar"'baz'$x
+
+==>
+
+Script(SimpleCommand(CommandName,Word(String("\"","\""),RawString,SimpleExpansion)))
+
+# A hash opens a comment only where a word could start
+
+echo a#b #b
+
+==>
+
+Script(SimpleCommand(CommandName,Word),Comment)
+
+# An assignment before the command name assigns
+
+IFS= read -r line
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName),CommandName,Word,Word))
+
+# An assignment after it is a word
+
+echo a=b
+
+==>
+
+Script(SimpleCommand(CommandName,Word))
+
+# The value of an assignment has to touch the equals sign
+
+x=1 y=2 cmd arg
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,Word),Assignment(AssignName,Word),CommandName,Word))
+
+# An array assignment
+
+arr=(one two)
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,ArrayLiteral("(",Word,Word,")"))))
+
+# The declaration builtins take an array after the command name
+
+local -a arr=(1 2)
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Assignment(AssignName,ArrayLiteral("(",Word,Word,")"))))
+
+# A descriptor belongs to the operator that follows it
+
+cmd > out 2>&1
+
+==>
+
+Script(SimpleCommand(CommandName,Redirect(RedirectOp,Word),Redirect(RedirectOp,Word)))
+
+# A space before the operator makes the descriptor an argument
+
+echo 2 >f
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Redirect(RedirectOp,Word)))
+
+# A pipeline
+
+ls | grep x
+
+==>
+
+Script(Pipeline(SimpleCommand(CommandName),PipeOp,SimpleCommand(CommandName,Word)))
+
+# And, or, and not
+
+a && b || ! c
+
+==>
+
+Script(LogicalList(LogicalList(SimpleCommand(CommandName),AndOp,SimpleCommand(CommandName)),
+  OrOp,Negation("!",SimpleCommand(CommandName))))
+
+# An ampersand ends the command it follows
+
+sleep 1 & echo done
+
+==>
+
+Script(SimpleCommand(CommandName,Word),Background,SimpleCommand(CommandName,Word))
+
+# A reserved word in argument position is a word
+
+echo done }
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))
+
+# A line may be broken after an operator
+
+ls |
+  grep x
+
+==>
+
+Script(Pipeline(SimpleCommand(CommandName),PipeOp,SimpleCommand(CommandName,Word)))
+
+# A backslash before a newline joins the lines
+
+grep foo \
+  bar.txt
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))

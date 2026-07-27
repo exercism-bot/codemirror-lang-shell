@@ -1,0 +1,143 @@
+# @codincod/codemirror-lang-shell [![NPM version](https://img.shields.io/npm/v/@codincod/codemirror-lang-shell.svg)](https://www.npmjs.org/package/@codincod/codemirror-lang-shell)
+
+[ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-shell/src/branch/master/CHANGELOG.md) ]
+
+This package implements shell language support for the
+[CodeMirror](https://codemirror.net/) code editor, using a
+[Lezer](https://lezer.codemirror.net/) grammar written for this package.
+
+CodeMirror ships a shell mode in `@codemirror/legacy-modes`. It colours
+keywords, strings and comments from a word list and a small state machine, and
+it produces no tree, so nothing above the token level is available: no folding,
+no indentation, no structural selection. It also has to guess, and guesses
+wrong in both directions. `echo a=b` comes out as an assignment. The `done` in
+`while true; do echo done; done` comes out as a keyword, when it is the word
+the loop prints.
+
+This code is released under an
+[MIT license](https://codeberg.org/reeven/codemirror-lang-shell/src/branch/master/LICENSE).
+
+## Usage
+
+```javascript
+import {EditorView, basicSetup} from "codemirror"
+import {shell} from "@codincod/codemirror-lang-shell"
+
+const view = new EditorView({
+  parent: document.body,
+  doc: `#!/bin/sh
+for f in *.txt; do
+  echo "$(wc -l < "$f") $f"
+done
+`,
+  extensions: [basicSetup, shell()]
+})
+```
+
+## Coverage
+
+The shell command language of IEEE 1003.1, with the bash extensions that are
+everywhere in practice: `[[ ]]`, `(( ))`, `$(( ))`, arrays and associative
+arrays, process substitution, here-strings, `&>`, `+=`, the `${x/a/b}` family
+of expansions, and the extended patterns `@(a|b)` that ksh has always had and
+bash has under `shopt -s extglob`.
+
+Measured against 754 shell scripts from Rosetta Code, 90.58% parse with no
+error node. Of the 71 that do not, most are not this shell: 10 are csh, 13 are
+zsh, 3 are `rc`, 9 are terminal sessions with the prompt still in them, and 14
+use ksh93 features that no other shell has, mostly its compound types. The rest
+are program output saved as source, snippets cut off in the middle, and a few
+real gaps.
+
+## What a tokenizer has to settle
+
+Shell is not a language of expressions with a few strings in it. It is a
+language of words, and nearly every hard question here is about where a word
+begins and ends. Five of them are settled by asking the parser what it has room
+for.
+
+**A word is a run of pieces that touch.** `foo"bar"$baz` is one argument and
+`foo "bar" $baz` is three, so the pieces of a word are parsed with nothing
+skipped between them. What closes a word is a token of no width, produced where
+the shell would end one: at whitespace, or at one of `; & | ( ) < >`. The
+comment rule falls out of that and needs no code of its own. Nothing is skipped
+inside a word, so `a#b` is one word and `a #b` is a word and a comment.
+
+**A reserved word is only reserved where a command may start.** `if` opens a
+conditional and `echo if` prints two letters, and the difference is nothing but
+position. A command cannot start until the one before it has been terminated,
+so the parser has room for `done` after a `;` and not after `echo`, which is
+the whole rule. The same question settles `{`, `}`, `[[`, `]]` and `!`, each of
+which a word would otherwise swallow.
+
+**An assignment is a word in the right place.** `x=1` sets a variable and
+`echo x=1` prints one, and again only position tells them apart. The value has
+to touch the `=`, because `x= cmd` runs `cmd` with `x` set to nothing.
+
+**A newline ends a command where a command can end,** and is skipped everywhere
+else. That one rule covers every place the shell allows a line to be broken
+without a marker: after `|`, `&&`, `do`, `then`, `else`, `{`, `(` or a comma in
+an array.
+
+**A heredoc's body is nowhere near the `<<` that promised it.** `<<EOF` says the
+body starts on the next line, and one line may promise several. Rather than
+carry the promise from token to token, the body is read at the newline by
+looking back over the line that just ended, and is then skipped like
+whitespace.
+
+Two more are settled by counting rather than by asking.
+
+**Three parentheses in a row are ambiguous,** and how they close says which was
+meant. `((( n % 2 == 0 )) && echo even)` is a subshell holding an arithmetic
+command; `(((x += 2) <= 8))` is arithmetic holding a parenthesised sum. The
+shell decides this by parsing the arithmetic and taking the other reading when
+that fails, which a parser with no backtracking cannot do. Counting the parens
+gets the same answer.
+
+**A closing brace needs no semicolon after a compound command.** `f() { if x;
+then y; fi }` is accepted by bash and `f() { echo hi }` is not, because `}` is a
+reserved word where a command may start and a plain word where an argument may.
+What the line ended with decides it, which is the question bash asks of the
+token it read last.
+
+## What the tree does not say
+
+Four things are deliberately shallower than the language reference.
+
+**A backtick substitution is one token.** Its contents are not parsed. A
+backtick cannot hold a backtick without a backslash in front of it, so there is
+nothing there for a grammar to nest, and `$( )` is the spelling that has been
+recommended for thirty years.
+
+**A bracket expression is text.** `*` and `?` are marked as the wildcards they
+are, and `[a-z]` is left alone, because `[` is also the name of a command and
+`[ -f x ]` is a great deal more common than a glob.
+
+**Arithmetic and words are separate languages.** Inside `$(( ))` a bare name is
+a variable and `2` is a number. Outside it, `echo 42` passes a word, because the
+shell has no numbers anywhere else and colouring one there would be a lie.
+
+**A `${...}` keeps its operator and loses the shape of what follows.**
+`${x:-default}` is an expansion with an operator in it; the default itself is
+read as the text and expansions it is made of, without being told apart from a
+pattern or a replacement.
+
+## What it gives an editor
+
+Syntax highlighting, folding for groups, subshells, loop bodies, `case`
+statements and command substitutions, indentation that knows `fi`, `done`,
+`esac`, `}` and `;;` close what came before them, and completion for the
+reserved words, the shell builtins and the variables the shell sets.
+
+`shellLanguage` is exported for use with `LanguageSupport`, and `parser` for use
+on its own.
+
+## Testing it on your own code
+
+```
+node test/corpus.ts path/to/your/scripts
+```
+
+It prints the files that failed, the first line of each that did, and the
+proportion that came out clean. The corpus itself is not included; Rosetta Code
+is CC BY-SA and cannot be redistributed under this licence.
