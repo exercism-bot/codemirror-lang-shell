@@ -421,9 +421,10 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 
   RawString { "'" ![']* "'" }
 
-  // The older spelling of `$( )`, read as one token. A backtick cannot hold a
-  // backtick without a backslash in front of it, so there is nothing here for
-  // a grammar to nest.
+  // The older spelling of `$( )`, read as one token, because the character
+  // that opens it is the character that closes it and a grammar cannot tell
+  // which it is looking at. What is inside is parsed all the same, by handing
+  // the range back to this parser from `shell.ts`.
   Backtick { "`" (![\\`] | "\\" ![])* "`" }
 
   AnsiString { "$'" (![\\'] | "\\" ![])* "'" }

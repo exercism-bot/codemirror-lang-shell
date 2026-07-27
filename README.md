@@ -100,14 +100,18 @@ reserved word where a command may start and a plain word where an argument may.
 What the line ended with decides it, which is the question bash asks of the
 token it read last.
 
+One is settled by parsing the same text twice.
+
+**A backtick substitution is closed by the character that opens it,** so a
+grammar reading left to right cannot tell which of the two it has. It is one
+token, and the commands inside it are parsed afterwards, by handing the range
+between the backticks back to the same parser. Across the corpus that is 197
+backticks and 2 that hold something this grammar cannot read, both of them Tcl
+filed under the wrong heading.
+
 ## What the tree does not say
 
-Four things are deliberately shallower than the language reference.
-
-**A backtick substitution is one token.** Its contents are not parsed. A
-backtick cannot hold a backtick without a backslash in front of it, so there is
-nothing there for a grammar to nest, and `$( )` is the spelling that has been
-recommended for thirty years.
+Three things are deliberately shallower than the language reference.
 
 **A bracket expression is text.** `*` and `?` are marked as the wildcards they
 are, and `[a-z]` is left alone, because `[` is also the name of a command and
@@ -129,8 +133,9 @@ statements and command substitutions, indentation that knows `fi`, `done`,
 `esac`, `}` and `;;` close what came before them, and completion for the
 reserved words, the shell builtins and the variables the shell sets.
 
-`shellLanguage` is exported for use with `LanguageSupport`, and `parser` for use
-on its own.
+`shellLanguage` is exported for use with `LanguageSupport`. `parser` is the
+grammar on its own, without the highlighting props and without the re-entry
+into backticks; `shellLanguage.parser` is the one an editor runs.
 
 ## Testing it on your own code
 

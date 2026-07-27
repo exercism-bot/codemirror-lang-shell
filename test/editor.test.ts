@@ -91,6 +91,12 @@ test("arithmetic is numbers and operators, and a word is neither", () => {
   )
 })
 
+test("a backtick is one token, and what it holds is parsed anyway", () => {
+  has("echo `date -u`", "date", "functionCall")
+  has("x=`grep -c '^a' f`", "'^a'", "string")
+  has("echo `wc -l < $f`", "$f", "variableName")
+})
+
 test("a heredoc body and a match pattern are marked as their own", () => {
   has("cat <<EOF\nbody\nEOF\n", "body\nEOF\n", "specialString")
   has("[[ $s =~ ^a+$ ]]", "^a+$", "regexp")
