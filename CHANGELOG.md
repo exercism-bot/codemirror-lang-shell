@@ -1,6 +1,10 @@
-## Unreleased
+## 0.2.0 (2026-07-27)
 
 ### New features
+
+`shell()` takes the name of a shell. `"sh"`, `"bash"`, `"zsh"` and `"ksh"` are
+all the one grammar; `"csh"`, `"tcsh"` and `"fish"` each have their own. `csh()`
+and `fish()` are the same thing said shorter.
 
 The shell grammar reads zsh: the expansion flags in `${(kv@)h}`, an expansion
 whose name is another expansion, `$#array`, several names in one `for`, a list

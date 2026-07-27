@@ -11,6 +11,8 @@ import {
 import {styleTags, tags as t} from "@lezer/highlight"
 import {parseMixed} from "@lezer/common"
 import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {cshLanguage, cshCompletion} from "./csh.js"
+import {fishLanguage, fishCompletion} from "./fish.js"
 
 // A backtick substitution holds commands, but its opening and closing
 // characters are the same one, so the grammar reads it as a single token and
@@ -151,18 +153,71 @@ export const shellCompletion: CompletionSource = completeFromList([
   ...specials
 ])
 
+// The shells that are not read by the grammar above, because neither is a
+// dialect of the shell command language: each has a grammar of its own in this
+// package and answers to a name like any other shell.
+const ownGrammars: {[shell: string]: {language: LRLanguage; completion: CompletionSource}} = {
+  csh: {language: cshLanguage, completion: cshCompletion},
+  fish: {language: fishLanguage, completion: fishCompletion}
+}
+
+// The names an editor is likely to have to hand. sh, bash, zsh and ksh are one
+// grammar, the way this package's AWK grammar is one grammar for awk and gawk:
+// somebody reading a script does not always know which of them wrote it.
+const aliases: {[name: string]: string} = {
+  sh: "sh",
+  shell: "sh",
+  bash: "sh",
+  dash: "sh",
+  ash: "sh",
+  posix: "sh",
+  zsh: "sh",
+  ksh: "sh",
+  ksh93: "sh",
+  mksh: "sh",
+  csh: "csh",
+  tcsh: "csh",
+  fish: "fish"
+}
+
+/// The name of a shell this package reads, or any of the aliases above.
+export type Shell = "sh" | "csh" | "fish"
+
+/// The language for one shell. `"csh"`, `"tcsh"` and `"fish"` are answered with
+/// their own grammars, and everything else with the shell command language.
+/// What a caller does with the result is the same either way.
+export function shellLanguageFor(shell: string): LRLanguage {
+  const own = ownGrammars[aliases[shell.toLowerCase()] ?? shell.toLowerCase()]
+  return own ? own.language : shellLanguage
+}
+
+export interface ShellConfig {
+  /// Whose shell to read. `"sh"`, `"bash"`, `"zsh"` and `"ksh"` are all the one
+  /// grammar; `"csh"`, `"tcsh"` and `"fish"` each have their own. Defaults to
+  /// `"sh"`.
+  shell?: Shell | string
+}
+
 /// Shell language support, with completion for the builtins and the variables
 /// the shell sets.
-export function shell() {
-  return new LanguageSupport(shellLanguage, [shellLanguage.data.of({autocomplete: shellCompletion})])
+export function shell(config: ShellConfig = {}) {
+  const own = ownGrammars[aliases[(config.shell ?? "sh").toLowerCase()] ?? ""]
+  const language = own ? own.language : shellLanguage
+  const completion = own ? own.completion : shellCompletion
+  return new LanguageSupport(language, [language.data.of({autocomplete: completion})])
+}
+
+/// C shell support, for a caller who knows which of the grammars they want.
+export function csh() {
+  return shell({shell: "csh"})
+}
+
+/// fish support, likewise.
+export function fish() {
+  return shell({shell: "fish"})
 }
 
 export {parser}
 
-// The C shell is a language of its own rather than a dialect of this one, so
-// it has a grammar of its own in this package and answers to a name like any
-// other shell.
 export {cshLanguage, cshCompletion, cshParser} from "./csh.js"
-
-// And so is fish, which threw out more of the shell than csh did.
 export {fishLanguage, fishCompletion, fishParser} from "./fish.js"

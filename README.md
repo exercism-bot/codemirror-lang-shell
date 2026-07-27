@@ -34,6 +34,17 @@ done
 })
 ```
 
+`shell()` on its own reads the shell command language, which is what `sh`,
+`bash`, `zsh` and `ksh` all are. The two shells that are not take a name:
+
+```javascript
+shell({shell: "fish"})   // or "csh", or "tcsh"
+```
+
+`csh()` and `fish()` are the same thing said shorter, and `shellLanguageFor`
+answers with the `LRLanguage` for a name if you are assembling the extensions
+yourself.
+
 ## Coverage
 
 The shell command language of IEEE 1003.1, with the bash extensions that are

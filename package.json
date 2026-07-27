@@ -1,12 +1,16 @@
 {
   "name": "@codincod/codemirror-lang-shell",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Shell language support for the CodeMirror code editor",
   "keywords": [
     "editor",
     "code",
     "shell",
     "bash",
+    "zsh",
+    "csh",
+    "tcsh",
+    "fish",
     "sh",
     "codemirror"
   ],
