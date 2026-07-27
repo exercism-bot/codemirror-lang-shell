@@ -58,7 +58,9 @@ const shellParser = parser.configure({
       AnsiString: t.special(t.string),
       HeredocBody: t.special(t.string),
       Escape: t.escape,
+      LineContinuation: t.escape,
       Glob: t.special(t.string),
+      GlobQualifier: t.special(t.string),
       Regex: t.regexp,
 
       // A command name reads as the call it is. Shell declares nothing, so
@@ -71,7 +73,7 @@ const shellParser = parser.configure({
       SimpleExpansion: t.variableName,
       ParamName: t.variableName,
       SpecialParam: t.special(t.variableName),
-      ParamOp: t.operator,
+      "ParamOp ExpansionFlags": t.operator,
       Dollar: t.variableName,
       ArithVariable: t.variableName,
       ArithNumber: t.number,

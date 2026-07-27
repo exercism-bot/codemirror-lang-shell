@@ -1,0 +1,81 @@
+# An expansion says what to do with itself before it says what to expand
+
+echo ${(k)a}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ExpansionFlags,ParamName))))
+
+# What is expanded may be another expansion
+
+echo ${${str#?}%?}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParameterExpansion("${",ParamName,ParamOp,Glob),ParamOp,Glob))))
+
+# `$#name` counts an array, where every other shell reads `$#` and a letter
+
+echo $#a
+
+==>
+
+Script(SimpleCommand(CommandName,Word(SimpleExpansion)))
+
+# A `for` over a parenthesised list, with one command for a body
+
+for i (a b) print $i
+
+==>
+
+Script(ForStatement(for,VariableName,ArrayLiteral("(",Word,Word,")"),ShortCommand(CommandName,Word(SimpleExpansion))))
+
+# A condition that ends itself needs no `then`
+
+if (( n > 1 )) print big
+
+==>
+
+Script(IfStatement(if,ArithmeticCommand("((",ArithBinary(ArithVariable,ArithRelateOp,ArithNumber),")",")"),ShortCommand(CommandName,Word)))
+
+# Several names take the list a row at a time
+
+for num rom in $conv; do :; done
+
+==>
+
+Script(ForStatement(for,VariableName,VariableName,in,Word(SimpleExpansion),Terminator,DoGroup(do,SimpleCommand(CommandName),Terminator,done)))
+
+# A parenthesis after a glob narrows it, where one anywhere else ends the word
+
+print -l -- *.txt(D)
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word,Word(Glob,GlobQualifier)))
+
+# `do` may be terminated like any other word
+
+while read -r; do; :; done
+
+==>
+
+Script(WhileStatement(while,SimpleCommand(CommandName,Word),Terminator,DoGroup(do,Terminator,SimpleCommand(CommandName),Terminator,done)))
+
+# A continuation that touches the word is part of it, and one after a space is not
+
+echo ab\
+cd
+
+==>
+
+Script(SimpleCommand(CommandName,Word(LineContinuation)))
+
+# The same word, split by a space this time, is two
+
+echo ab \
+cd
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))

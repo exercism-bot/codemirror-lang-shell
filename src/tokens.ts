@@ -31,6 +31,8 @@ import {
   Comment,
   wordEnd,
   noSpace,
+  LineContinuation,
+  GlobQualifier,
   ArithOpen
 } from "./parser.terms.js"
 
@@ -103,6 +105,31 @@ function isFieldChar(ch: number) {
 // leaves the grammar unable to see where the word stops. This token has no
 // width and says exactly that: the shell would end the word here.
 export const words = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  // A backslash before a newline joins the two lines. Between words the
+  // grammar skips it as space, but inside one it is a piece of the word:
+  // `echo ab\` and `cd` on the next line pass one argument. What tells the two
+  // apart is whether it touches the word, as with `noSpace` below, and a
+  // skipped token cannot also be shifted, so it is produced here.
+  if (
+    input.next == backslash &&
+    input.peek(1) == lineFeed &&
+    !isBlank(input.peek(-1)) &&
+    stack.canShift(LineContinuation)
+  ) {
+    input.acceptToken(LineContinuation, 2)
+    return
+  }
+  // zsh narrows a glob with a parenthesis after it: `*.txt(D)` matches the
+  // hidden files too, `*(.)` only the plain ones. A parenthesis ends a word
+  // everywhere else, so this has to be asked before `wordEnd` is, and it is
+  // only asked at all where a word is already under way.
+  if (input.next == parenL && stack.canShift(GlobQualifier)) {
+    const length = globQualifierLength(input)
+    if (length) {
+      input.acceptToken(GlobQualifier, length)
+      return
+    }
+  }
   if (endsWord(input.next) && stack.canShift(wordEnd)) {
     input.acceptToken(wordEnd)
     return
@@ -119,6 +146,36 @@ export const words = new ExternalTokenizer((input: InputStream, stack: Stack) =>
 
 function startsValue(ch: number) {
   return ch >= 0 && !endsWord(ch) || ch == parenL
+}
+
+// How long the qualifier is, or nothing if what follows the word is a
+// parenthesis doing something else. Qualifiers are letters and a handful of
+// punctuation; a space or a quote inside means this is a subshell, an extended
+// pattern, or the parenthesis of a function definition.
+function globQualifierLength(input: InputStream) {
+  for (let at = 1; at < 64; at++) {
+    const ch = input.peek(at)
+    if (ch == parenR) return at > 1 ? at + 1 : 0
+    if (!isQualifierChar(ch)) return 0
+  }
+  return 0
+}
+
+function isQualifierChar(ch: number) {
+  return (
+    isNameChar(ch) ||
+    ch == dot ||
+    ch == dash ||
+    ch == plus ||
+    ch == 42 /* * */ ||
+    ch == 44 /* , */ ||
+    ch == 47 /* / */ ||
+    ch == 58 /* : */ ||
+    ch == 64 /* @ */ ||
+    ch == 94 /* ^ */ ||
+    ch == bracketL ||
+    ch == bracketR
+  )
 }
 
 // ── Arithmetic commands ───────────────────────────────────────────────────────

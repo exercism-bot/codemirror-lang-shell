@@ -42,19 +42,27 @@ arrays, process substitution, here-strings, `&>`, `+=`, the `${x/a/b}` family
 of expansions, and the extended patterns `@(a|b)` that ksh has always had and
 bash has under `shopt -s extglob`.
 
-Measured against 754 shell scripts from Rosetta Code, 90.58% parse with no
-error node. Of the 71 that do not, most are not this shell: 10 are csh, 13 are
-zsh, 3 are `rc`, 9 are terminal sessions with the prompt still in them, and 14
-use ksh93 features that no other shell has, mostly its compound types. The rest
-are program output saved as source, snippets cut off in the middle, and a few
-real gaps.
+zsh is read by the same grammar rather than by a switch, the way this package's
+AWK grammar reads gawk: the expansion flags in `${(kv@)h}`, an expansion whose
+name is another expansion, `$#array`, several names in one `for`, a list in
+parentheses, the short forms that drop the `do` and the `then`, and the
+qualifier in `*.txt(D)`. Somebody reading a shell script does not always know
+which shell wrote it, and reading more than one shell writes costs an editor
+nothing.
+
+Measured against 754 shell scripts from Rosetta Code, 92.57% parse with no
+error node, and every zsh-labelled file does. Of the 56 that do not, most are
+not this shell: 13 are csh, 5 are `rc`, and 8 use ksh93 compound types. The
+rest are terminal sessions with the prompt still in them, program output saved
+as source, and files the wiki mangled, where a tab under a `<<-` became spaces
+or a quote became a typographic one.
 
 ## What a tokenizer has to settle
 
 Shell is not a language of expressions with a few strings in it. It is a
 language of words, and nearly every hard question here is about where a word
-begins and ends. Five of them are settled by asking the parser what it has room
-for.
+begins and ends. Seven of them are settled by asking the parser what it has
+room for.
 
 **A word is a run of pieces that touch.** `foo"bar"$baz` is one argument and
 `foo "bar" $baz` is three, so the pieces of a word are parsed with nothing
@@ -84,6 +92,17 @@ body starts on the next line, and one line may promise several. Rather than
 carry the promise from token to token, the body is read at the newline by
 looking back over the line that just ended, and is then skipped like
 whitespace.
+
+**A backslash before a newline is space between words and a letter inside one.**
+`grep foo \` continued on the next line passes two arguments, and `echo ab\`
+continued on the next passes one, and the only difference is the space before
+the backslash. A skipped token cannot also be shifted, so the second case is
+produced where a word is already under way.
+
+**A parenthesis after a glob narrows it, in zsh.** `*.txt(D)` matches the hidden
+files as well. A parenthesis ends a word everywhere else, so this is asked
+first, and only where a word has already begun; `(cd /tmp)` at the start of one
+is still a subshell.
 
 Two more are settled by counting rather than by asking.
 

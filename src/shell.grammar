@@ -152,35 +152,68 @@ IfStatement {
   Then statements
   ElifClause*
   ElseClause?
-  Fi
+  Fi |
+  If shortCondition shortBody
 }
 
 ElifClause { Elif statements Then statements }
 
 ElseClause { Else statements }
 
-WhileStatement { While statements DoGroup }
+WhileStatement {
+  While statements DoGroup |
+  While shortCondition shortBody
+}
 
 UntilStatement { Until statements DoGroup }
 
-DoGroup { Do statements Done }
+// `do; :; done`. zsh lets the `do` be terminated like any other word, which
+// leaves the list after it one statement shorter than it looks.
+DoGroup { Do terminator? statements Done }
 
 // ksh writes the body of a `for` as a brace group, and bash goes along with it.
 // Only a `for` may: the head of a `while` is a list of commands, and a brace
 // group after one of those could as easily be the last command in the list.
 loopBody { DoGroup | Group }
 
+// zsh's short forms drop the `do` and the `then` and take a single command.
+// The condition has to be a `(( ))` or a `[[ ]]` for the same reason bash
+// needs the `then` at all: a list of commands has no end a parser can see
+// until something ends it, and those two end themselves.
+shortCondition { ArithmeticCommand | ConditionalExpression }
+
+// A brace group is already the `loopBody` of every one of these, so the short
+// body is the other case: one plain command, with no `do` around it. It has to
+// start with the command's name, because a redirection after the condition
+// belongs to the condition: `if (( x )) >f` redirects the arithmetic.
+// Words only, no redirections. `if (( x )) print a > f` redirects one of the
+// two, and `command { compound Redirect* }` above already reads the whole
+// statement as the thing being redirected, which renders the same and leaves
+// the parser one decision fewer to make.
+shortBody { ShortCommand { CommandName Word* } }
+
 // `for f in *.txt`, and `for f` on its own, which walks the positional
 // parameters. What follows the list is a `;` or a newline, or neither when the
-// `do` is on the same line as an empty list.
-ForStatement { For VariableName (In Word*)? terminator? loopBody }
+// `do` is on the same line as an empty list. zsh takes several names at once,
+// dealing the list out to them a row at a time, and writes the list in
+// parentheses when it leaves the `in` out.
+// Only the parenthesised list takes a short body. `for f cmd` would be a loop
+// over the positional parameters whose body happened to be one command, and
+// nothing can tell that from a `for` whose list is still being read.
+ForStatement {
+  For VariableName+ forList? terminator? loopBody |
+  For VariableName+ ArrayLiteral shortBody
+}
+
+forList { In Word* | ArrayLiteral }
 
 SelectStatement { Select VariableName (In Word*)? terminator? loopBody }
 
 // bash's `for ((i = 0; i < n; i++))`. The two closing parens are separate
 // tokens, so that `for ((i = (n); ; ))` closes its own group first.
 ArithmeticForStatement {
-  For ArithOpen arith? ";" arith? ";" arith? ")" ")" terminator? loopBody
+  For ArithOpen arith? ";" arith? ";" arith? ")" ")" terminator? loopBody |
+  For ArithOpen arith? ";" arith? ";" arith? ")" ")" shortBody
 }
 
 CaseStatement { Case Word In CaseClause* LastCaseClause? Esac }
@@ -239,6 +272,7 @@ arith {
   ArithVariable |
   ArithString |
   SimpleExpansion |
+  CountExpansion |
   Backtick |
   ArithParameterExpansion |
   ArithCommandSubstitution |
@@ -274,7 +308,7 @@ ArithSubscript { "[" arith "]" }
 @skip {} {
   // The same body under four names. A command name and a loop variable are
   // words like any other, and the tree is worth more for saying which is which.
-  Word { wordPart+ wordEnd }
+  Word { wordPart+ GlobQualifier? wordEnd }
   CommandName { wordPart+ wordEnd }
   FunctionName { wordPart+ wordEnd }
   VariableName { wordPart+ wordEnd }
@@ -282,7 +316,7 @@ ArithSubscript { "[" arith "]" }
   String { '"' stringPart* '"' }
 
   ParameterExpansion {
-    "${" ParamOp? ((ParamName | SpecialParam) Subscript* (ParamOp expansionArg?)?)? "}"
+    "${" ExpansionFlags? ParamOp? (expansionName Subscript* (ParamOp expansionArg?)?)? "}"
   }
 
   // The same expansion again, for use inside `$(( ))`. A rule may only be
@@ -292,8 +326,18 @@ ArithSubscript { "[" arith "]" }
   ArithString[@name=String] { '"' stringPart* '"' }
 
   ArithParameterExpansion[@name=ParameterExpansion] {
-    "${" ParamOp? ((ParamName | SpecialParam) Subscript* (ParamOp expansionArg?)?)? "}"
+    "${" ExpansionFlags? ParamOp? (arithExpansionName Subscript* (ParamOp expansionArg?)?)? "}"
   }
+
+  // What is being expanded. zsh lets that be another expansion, so that
+  // `${${str#?}%?}` cuts a character off each end in one word; every other
+  // shell would need a variable in between. Like the gawk extensions in this
+  // package's AWK grammar, zsh's additions widen the one grammar rather than
+  // hiding behind a switch: a reader of a shell script does not always know
+  // which shell wrote it, and reading more than one shell writes costs an
+  // editor nothing.
+  expansionName { ParamName | SpecialParam | ParameterExpansion }
+  arithExpansionName { ParamName | SpecialParam | ArithParameterExpansion }
 
   Subscript { "[" (subscriptPart | Subscript)* "]" }
 
@@ -308,6 +352,7 @@ ArithSubscript { "[" arith "]" }
 
 wordPart {
   wordText |
+  LineContinuation |
   Glob |
   ExtGlob |
   Escape |
@@ -335,6 +380,7 @@ expansionPart {
 
 substitution {
   SimpleExpansion |
+  CountExpansion |
   ParameterExpansion |
   ArithmeticExpansion |
   CommandSubstitution |
@@ -390,14 +436,15 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 
 @external tokens comments from "./tokens" { Comment }
 
-@external tokens words from "./tokens" { wordEnd, noSpace }
+@external tokens words from "./tokens" { wordEnd, noSpace, LineContinuation, GlobQualifier }
 
 @external tokens arithCommands from "./tokens" { ArithOpen[@name="(("] }
 
 @tokens {
   // A newline is not space here. It ends a command, and the tokenizer above
   // decides which newlines are doing that. A backslash before one is a line
-  // continuation, which is space and nothing else.
+  // continuation, which between words is space and nothing else. Inside a word
+  // it is a piece of the word, and `tokens.ts` produces it there.
   space { $[ \t\r]+ | "\\" $[ \t\r]* "\n" }
 
   // Everything that is not a metacharacter, a quote, a `$`, a backslash or a
@@ -433,6 +480,10 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   // what follows it name one thing between them.
   SimpleExpansion { "$" ($[a-zA-Z_] $[a-zA-Z0-9_]* | $[0-9] | $[@*#?$!\-]) }
 
+  // zsh counts an array with `$#name`, where every other shell reads `$#`
+  // followed by the letter. It is longer than `$#`, so it wins on its own.
+  CountExpansion[@name=SimpleExpansion] { "$#" $[a-zA-Z_] $[a-zA-Z0-9_]* }
+
   Dollar { "$" }
 
   ParamName { $[a-zA-Z_.] $[a-zA-Z0-9_.]* | $[0-9]+ }
@@ -440,6 +491,13 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   // `?` and `-` are missing here because `${x?msg}` and `${x-a}` need them as
   // operators, and `${?}` is written `$?` by everyone who writes it at all.
   SpecialParam { $[@*$] }
+
+  // zsh writes what to do with an expansion in parentheses before the name:
+  // `${(k)a}` takes the keys, `${(s:,:)str}` splits on a comma, `${(j:, :)a}`
+  // joins with one. The letters are a set and the `:…:` arguments between them
+  // are arbitrary, so this is read as one token rather than taken apart.
+  ExpansionFlags { "(" ![)
+]* ")" }
 
   // `${x:-a}` uses the default when `x` is unset or empty and `${x-a}` only
   // when it is unset, which is a distinction the shell cares about and a
@@ -505,7 +563,7 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   @precedence { CondRegexOp, CondOp, wordText }
   @precedence { ArithBasePrefix, ArithNumber, ParamName }
   @precedence { AnsiString, RawString }
-  @precedence { "$((", "$(", AnsiString, SimpleExpansion, "${", Dollar }
+  @precedence { "$((", "$(", AnsiString, CountExpansion, SimpleExpansion, "${", Dollar }
   @precedence { ExtGlobStart, Glob, wordText }
   @precedence { ProcessSubstitutionStart, RedirectOp }
   @precedence { RedirectOp, "(" }

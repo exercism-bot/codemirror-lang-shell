@@ -32,6 +32,6 @@ export declare const HeredocBody: number
 export declare const Comment: number
 export declare const wordEnd: number
 export declare const noSpace: number
+export declare const LineContinuation: number
+export declare const GlobQualifier: number
 export declare const ArithOpen: number
-export declare const BacktickOpen: number
-export declare const BacktickClose: number
