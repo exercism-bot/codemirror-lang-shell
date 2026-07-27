@@ -1,0 +1,37 @@
+# A field of a compound variable held in an array
+
+echo ${people[i].name}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParamName,Subscript("[","]"),ParamName))))
+
+# A type definition holds commands, and a `;` in the parentheses is what says so
+
+typeset -T Point_t=(
+	integer x
+
+	function show {
+		print $_.x ;
+	}
+)
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Assignment(AssignName,CompoundBlock("(",SimpleCommand(CommandName,Word),Terminator,FunctionDefinition(function,FunctionName,Group("{",SimpleCommand(CommandName,Word(SimpleExpansion)),Terminator,"}")),Terminator,")"))))
+
+# A compound value with no commands in it is still a list of words
+
+p=(x=1 y=2)
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,ArrayLiteral("(",Assignment(AssignName,Word),Assignment(AssignName,Word),")"))))
+
+# And so is an array
+
+arr=(a b c)
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,ArrayLiteral("(",Word,Word,Word,")"))))

@@ -50,12 +50,18 @@ qualifier in `*.txt(D)`. Somebody reading a shell script does not always know
 which shell wrote it, and reading more than one shell writes costs an editor
 nothing.
 
-Measured against 754 shell scripts from Rosetta Code, 92.57% parse with no
-error node, and every zsh-labelled file does. Of the 56 that do not, most are
-not this shell: 13 are csh, 5 are `rc`, and 8 use ksh93 compound types. The
-rest are terminal sessions with the prompt still in them, program output saved
-as source, and files the wiki mangled, where a tab under a `<<-` became spaces
-or a quote became a typographic one.
+ksh93's compound types are read too. `typeset -T Point_t=( ... )` puts commands
+where an array puts words, and which of the two a `=(` opens is decided by
+looking for a `;` inside it, since that is a syntax error in an array and the
+punctuation between two commands everywhere else. A field reached through a
+subscript, `${people[i].name}`, comes with them.
+
+Measured against 754 shell scripts from Rosetta Code, 93.50% parse with no
+error node, and every zsh-labelled file does. Of the 49 that do not, most are
+not this shell: 13 are csh and 5 are `rc`. The rest are terminal sessions with
+the prompt still in them, program output saved as source, and files the wiki
+mangled, where a tab under a `<<-` became spaces or a quote became a
+typographic one.
 
 ## What a tokenizer has to settle
 

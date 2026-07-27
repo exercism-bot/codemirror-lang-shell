@@ -120,11 +120,11 @@ SimpleCommand {
   CommandName commandSuffix*
 }
 
-commandPrefix { Assignment | Redirect }
+commandPrefix { Assignment | CompoundAssignment | Redirect }
 
 // No assignment here. `echo a=b` prints `a=b`, because a word only assigns
 // where the command name has not been read yet.
-commandSuffix { Word | Redirect | ArrayAssignment }
+commandSuffix { Word | Redirect | ArrayAssignment | CompoundAssignment }
 
 // `x=1`, `x+=1`, `arr[i]=1` and `arr=(a b c)`. The name and its `=` are one
 // token, and the tokenizer produces it only where an assignment can stand.
@@ -132,6 +132,16 @@ Assignment { AssignName (noSpace (Word | ArrayLiteral))? }
 
 ArrayAssignment[@name=Assignment] { ArrayAssignName ArrayLiteral }
 
+// ksh's type definition. Same shape as an array assignment, and what is inside
+// the parentheses is a list of commands: the fields the type has and the
+// functions that are its methods.
+CompoundAssignment[@name=Assignment] { CompoundAssignName CompoundBlock }
+
+CompoundBlock { "(" statements ")" }
+
+// `arr=(a b c)` is an array, and `p=(x=1 y=2)` a compound variable, which is
+// ksh's record. Both are lists of words; the `CompoundBlock` above is what
+// holds commands, and the tokenizer decides which of the two a `=(` opens.
 ArrayLiteral { "(" (Assignment | Word)* ")" }
 
 // ── Redirections ──────────────────────────────────────────────────────────────
@@ -316,7 +326,7 @@ ArithSubscript { "[" arith "]" }
   String { '"' stringPart* '"' }
 
   ParameterExpansion {
-    "${" ExpansionFlags? ParamOp? (expansionName Subscript* (ParamOp expansionArg?)?)? "}"
+    "${" ExpansionFlags? ParamOp? (expansionName expansionTail* (ParamOp expansionArg?)?)? "}"
   }
 
   // The same expansion again, for use inside `$(( ))`. A rule may only be
@@ -326,7 +336,7 @@ ArithSubscript { "[" arith "]" }
   ArithString[@name=String] { '"' stringPart* '"' }
 
   ArithParameterExpansion[@name=ParameterExpansion] {
-    "${" ExpansionFlags? ParamOp? (arithExpansionName Subscript* (ParamOp expansionArg?)?)? "}"
+    "${" ExpansionFlags? ParamOp? (arithExpansionName expansionTail* (ParamOp expansionArg?)?)? "}"
   }
 
   // What is being expanded. zsh lets that be another expansion, so that
@@ -340,6 +350,11 @@ ArithSubscript { "[" arith "]" }
   arithExpansionName { ParamName | SpecialParam | ArithParameterExpansion }
 
   Subscript { "[" (subscriptPart | Subscript)* "]" }
+
+  // ksh reaches a field of a compound variable with a dot, and reaches one
+  // held in an array with `${people[i].name}`. A dot inside a name is part of
+  // the name, so only the one after a subscript needs saying.
+  expansionTail { Subscript | ParamName }
 
   // ksh's extended patterns, which bash matches under `shopt -s extglob`.
   // `@(a|b)` is one of, `*(a)` is any number of, `!(a)` is anything but.
@@ -426,7 +441,11 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   NotOp[@name="!"]
 }
 
-@external tokens assignments from "./tokens" { AssignName, ArrayAssignName[@name=AssignName] }
+@external tokens assignments from "./tokens" {
+  AssignName,
+  ArrayAssignName[@name=AssignName],
+  CompoundAssignName[@name=AssignName]
+}
 
 @external tokens regexps from "./tokens" { Regex }
 

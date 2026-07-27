@@ -24,6 +24,7 @@ export declare const CondClose: number
 export declare const NotOp: number
 export declare const AssignName: number
 export declare const ArrayAssignName: number
+export declare const CompoundAssignName: number
 export declare const Regex: number
 export declare const Terminator: number
 export declare const insertedTerminator: number

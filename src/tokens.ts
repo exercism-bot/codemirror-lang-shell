@@ -23,6 +23,7 @@ import {
   NotOp,
   AssignName,
   ArrayAssignName,
+  CompoundAssignName,
   Regex,
   Terminator,
   insertedTerminator,
@@ -305,16 +306,41 @@ export const assignments = new ExternalTokenizer((input: InputStream, stack: Sta
   if (input.peek(length) == plus && input.peek(length + 1) == eq) length += 2
   else if (input.peek(length) == eq) length += 1
   else return
+  // ksh's `typeset -T Point_t=( ... )` names a type, and what the parentheses
+  // hold is commands rather than words: field declarations and the functions
+  // that are the type's methods. Which of the two this is can be read off the
+  // body, because a `;` is a syntax error in an array and the punctuation
+  // between two commands everywhere else.
+  const compound = input.peek(length) == parenL && holdsCommands(input, length)
+
   // After the command name a word does not assign, with one exception the
   // declaration builtins need: `local -a x=(1 2)` has an array on the right,
   // and an array is the one thing a plain word cannot be.
   let term = -1
-  if (stack.canShift(AssignName)) term = AssignName
+  if (compound && stack.canShift(CompoundAssignName)) term = CompoundAssignName
+  else if (stack.canShift(AssignName)) term = AssignName
   else if (input.peek(length) == parenL && stack.canShift(ArrayAssignName)) term = ArrayAssignName
   else return
   input.advance(length)
   input.acceptToken(term)
 }, {contextual: true})
+
+// Whether the parenthesis at `from` closes over something with a `;` in it,
+// which is to say a list of commands rather than a list of words. Quotes are
+// stepped over so that `x=(a ';' b)` stays an array.
+function holdsCommands(input: InputStream, from: number) {
+  let depth = 0
+  for (let at = from; at < parenScanLimit; at++) {
+    const ch = input.peek(at)
+    if (ch < 0) return false
+    if (ch == backslash) at++
+    else if (ch == apostrophe || ch == quote) at = skipQuoted(input, at, parenScanLimit, ch) - 1
+    else if (ch == parenL) depth++
+    else if (ch == parenR && --depth == 0) return false
+    else if (ch == semi && depth == 1) return true
+  }
+  return false
+}
 
 // ── The right-hand side of `=~` ───────────────────────────────────────────────
 
