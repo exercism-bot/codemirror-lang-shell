@@ -26,8 +26,8 @@
     "src"
   ],
   "scripts": {
-    "build": "rm -rf dist && lezer-generator src/shell.grammar -o src/parser.js && lezer-generator src/csh.grammar -o src/csh-parser.js && cm-buildhelper src/shell.ts",
-    "build-debug": "lezer-generator src/shell.grammar --names -o src/parser.js && lezer-generator src/csh.grammar --names -o src/csh-parser.js && cm-buildhelper src/shell.ts",
+    "build": "rm -rf dist && lezer-generator src/shell.grammar -o src/parser.js && lezer-generator src/csh.grammar -o src/csh-parser.js && lezer-generator src/fish.grammar -o src/fish-parser.js && cm-buildhelper src/shell.ts",
+    "build-debug": "lezer-generator src/shell.grammar --names -o src/parser.js && lezer-generator src/csh.grammar --names -o src/csh-parser.js && lezer-generator src/fish.grammar --names -o src/fish-parser.js && cm-buildhelper src/shell.ts",
     "prepare": "npm run build",
     "test": "npm run build && node --test \"test/*.test.ts\"",
     "corpus": "npm run build && node test/corpus.ts"

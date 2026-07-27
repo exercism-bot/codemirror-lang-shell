@@ -6,6 +6,8 @@ src/parser.js
 src/parser.terms.js
 src/csh-parser.js
 src/csh-parser.terms.js
+src/fish-parser.js
+src/fish-parser.terms.js
 
 # cm-buildhelper compiles the TypeScript tests in place.
 test/*.js

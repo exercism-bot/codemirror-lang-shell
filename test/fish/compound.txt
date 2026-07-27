@@ -1,0 +1,66 @@
+# The condition is the first command after the `if`, and nothing marks its end
+
+if test $x -eq 1
+    echo one
+else if test $x -eq 2
+    echo two
+else
+    echo other
+end
+
+==>
+
+Script(IfStatement(if,Condition(SimpleCommand(CommandName,Word(SimpleExpansion),Word,Word),Terminator),SimpleCommand(CommandName,Word),Terminator,ElifClause(else,if,Condition(SimpleCommand(CommandName,Word(SimpleExpansion),Word,Word),Terminator),SimpleCommand(CommandName,Word),Terminator,ElseClause(else,Terminator,SimpleCommand(CommandName,Word),Terminator)),end))
+
+# Every block closes with the same word
+
+while true
+    break
+end
+
+==>
+
+Script(WhileStatement(while,Condition(SimpleCommand(CommandName),Terminator),SimpleCommand(CommandName),Terminator,end))
+
+# `for` takes a name and the words to walk
+
+for f in *.txt
+    echo $f
+end
+
+==>
+
+Script(ForStatement(for,VariableName,in,Word(Glob),Terminator,SimpleCommand(CommandName,Word(SimpleExpansion)),Terminator,end))
+
+# A case takes patterns rather than a label, and needs no break
+
+switch $x
+case a
+    echo letter
+case '*'
+    echo other
+end
+
+==>
+
+Script(SwitchStatement(switch,Word(SimpleExpansion),Terminator,CaseClause(case,Word,Terminator,SimpleCommand(CommandName,Word),Terminator),CaseClause(case,Word(RawString),Terminator,SimpleCommand(CommandName,Word),Terminator),end))
+
+# What follows a function's name is the options any other command takes
+
+function greet -a name
+    echo hello $name
+end
+
+==>
+
+Script(FunctionDefinition(function,FunctionName,Word,Word,Terminator,SimpleCommand(CommandName,Word,Word(SimpleExpansion)),Terminator,end))
+
+# A redirection after a block belongs to the whole of it
+
+begin
+    echo a
+end > out.txt
+
+==>
+
+Script(BeginBlock(begin,Terminator,SimpleCommand(CommandName,Word),Terminator,end),Redirect(RedirectOp,Word))

@@ -1,0 +1,23 @@
+// The term ids the tokenizer needs, which the generator writes into
+// `fish-parser.terms.js` beside this file.
+export declare const If: number
+export declare const Else: number
+export declare const End: number
+export declare const While: number
+export declare const For: number
+export declare const In: number
+export declare const Switch: number
+export declare const Case: number
+export declare const Function: number
+export declare const Begin: number
+export declare const And: number
+export declare const Or: number
+export declare const Not: number
+export declare const Terminator: number
+export declare const insertedTerminator: number
+export declare const blankLine: number
+export declare const Comment: number
+export declare const wordEnd: number
+export declare const SubscriptOpen: number
+export declare const SubscriptClose: number
+export declare const bracketText: number

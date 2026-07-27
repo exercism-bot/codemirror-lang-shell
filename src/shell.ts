@@ -163,3 +163,6 @@ export {parser}
 // it has a grammar of its own in this package and answers to a name like any
 // other shell.
 export {cshLanguage, cshCompletion, cshParser} from "./csh.js"
+
+// And so is fish, which threw out more of the shell than csh did.
+export {fishLanguage, fishCompletion, fishParser} from "./fish.js"

@@ -90,6 +90,30 @@ Of the 13 csh files in the corpus, 12 parse with no error node. The one that
 does not is an `alias` whose body is a whole csh program inside a raw string,
 escaped a character at a time.
 
+### fish
+
+fish gets a grammar of its own as well, and it is the shortest of the three,
+because fish threw out most of what makes a shell hard to parse. There is no
+word splitting. There are no heredocs. There is no `${}`, no `$(())`, no
+backticks and no subshell: a parenthesis is a command whose output stands in
+for it, everywhere, and that is the only thing it is. Every block ends with
+`end`.
+
+It has one question of its own. A `[` opens a subscript where it touches the
+word in front of it and is the name of the test command where it does not:
+`$argv[1]` against `[ -f $file ]`. Both readings are open at once, so the
+tokenizer settles it and hands the parser one or the other, never both. A
+closing parenthesis is the exception it makes, since `(seq 10)[-1]` indexes
+what the command printed.
+
+`else if` is one line and an `else` on its own is another, so the line ending
+tells a continued conditional from a nested one. Neither of the other two
+grammars here can be read that way, and fish can because it has no `then`.
+
+Every fish file in the corpus parses with no error node, though there are only
+21 of them; Rosetta Code files fish under two headings and one of them is a
+different language with the same name.
+
 ## What a tokenizer has to settle
 
 Shell is not a language of expressions with a few strings in it. It is a
@@ -190,13 +214,14 @@ grammar on its own, without the highlighting props and without the re-entry
 into backticks; `shellLanguage.parser` is the one an editor runs.
 
 `cshLanguage`, `cshCompletion` and `cshParser` are the same three things for
-the C shell.
+the C shell, and `fishLanguage`, `fishCompletion` and `fishParser` for fish.
 
 ## Testing it on your own code
 
 ```
 node test/corpus.ts path/to/your/scripts
 node test/corpus.ts path/to/your/csh/scripts --csh
+node test/corpus.ts path/to/your/fish/scripts --fish
 ```
 
 It prints the files that failed, the first line of each that did, and the

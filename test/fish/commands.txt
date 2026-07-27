@@ -1,0 +1,56 @@
+# A command is a name and its words
+
+echo hello world
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word))
+
+# A pipeline is left-leaning, as the shell reads it
+
+ls -l | sort | head -3
+
+==>
+
+Script(Pipeline(Pipeline(SimpleCommand(CommandName,Word),PipeOp,SimpleCommand(CommandName)),PipeOp,SimpleCommand(CommandName,Word)))
+
+# `and` and `or` are commands taking a command, not punctuation between two
+
+test -f $file; and echo yes; or echo no
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word(SimpleExpansion)),Terminator,Decorated(and,SimpleCommand(CommandName,Word)),Terminator,Decorated(or,SimpleCommand(CommandName,Word)))
+
+# And so is `not`
+
+not test -f $file
+
+==>
+
+Script(Decorated(not,SimpleCommand(CommandName,Word,Word(SimpleExpansion))))
+
+# `2>&1` says where the output goes and needs no file after it
+
+cat < in.txt > out.txt 2>&1
+
+==>
+
+Script(SimpleCommand(CommandName,Redirect(RedirectOp,Word),Redirect(RedirectOp,Word),Redirect(RedirectOp)))
+
+# A comment runs to the end of its line
+
+# a comment
+echo done
+
+==>
+
+Script(Comment,SimpleCommand(CommandName,Word))
+
+# A reserved word is only reserved where a command may start
+
+echo end
+
+==>
+
+Script(SimpleCommand(CommandName,Word))

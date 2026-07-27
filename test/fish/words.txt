@@ -1,0 +1,63 @@
+# A subscript indexes what it touches
+
+echo $argv[1]
+
+==>
+
+Script(SimpleCommand(CommandName,Word(SimpleExpansion,Subscript(SubscriptOpen,SubscriptClose))))
+
+# What is indexed may be a name rather than an expansion
+
+set doors[$i] 0
+
+==>
+
+Script(SimpleCommand(CommandName,Word(Subscript(SubscriptOpen,SimpleExpansion,SubscriptClose)),Word))
+
+# A bracket standing apart from a word is the name of the test command
+
+[ -f $file ]
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word(SimpleExpansion),Word))
+
+# A parenthesis is a command whose output stands in for it, and nothing else
+
+echo (seq 3)
+
+==>
+
+Script(SimpleCommand(CommandName,Word(CommandSubstitution("(",SimpleCommand(CommandName,Word),")"))))
+
+# Inside quotes a `$` is what asks for one
+
+echo "a $(seq 3) b"
+
+==>
+
+Script(SimpleCommand(CommandName,Word(String("\"",CommandSubstitution("$(",SimpleCommand(CommandName,Word),")"),"\""))))
+
+# And a bare parenthesis there is a parenthesis
+
+echo "a (seq 3) b"
+
+==>
+
+Script(SimpleCommand(CommandName,Word(String("\"","\""))))
+
+# Single quotes take everything as it stands
+
+echo 'raw $x'
+
+==>
+
+Script(SimpleCommand(CommandName,Word(RawString)))
+
+# A word is a run of pieces that touch
+
+echo a(seq 3)b
+
+==>
+
+Script(SimpleCommand(CommandName,Word(CommandSubstitution("(",SimpleCommand(CommandName,Word),")"))))

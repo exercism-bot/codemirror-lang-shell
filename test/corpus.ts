@@ -5,6 +5,7 @@
 //
 //   node test/corpus.ts path/to/shell/scripts
 //   node test/corpus.ts path/to/csh/scripts --csh
+//   node test/corpus.ts path/to/fish/scripts --fish
 //
 // No corpus ships with the package. Ours is 754 scripts from Rosetta Code,
 // which are CC BY-SA and cannot be redistributed under this package's licence,
@@ -12,25 +13,26 @@
 // directory, so putting zsh in one subdirectory and POSIX sh in another tells
 // you which of the two is dragging the total down.
 
-import {parser, cshParser} from "../dist/index.js"
+import {parser, cshParser, fishParser} from "../dist/index.js"
 import {readdirSync, readFileSync, statSync} from "fs"
 import {basename, dirname, join} from "path"
 
 const args = process.argv.slice(2)
-const csh = args.includes("--csh")
 const root = args.find(a => !a.startsWith("--"))
 if (!root) {
-  console.error("usage: node test/corpus.ts <directory of shell scripts> [--csh]")
+  console.error("usage: node test/corpus.ts <directory of shell scripts> [--csh|--fish]")
   process.exit(1)
 }
 
-// The C shell has a grammar of its own, so it has a corpus of its own, and the
-// two are counted apart. A file written for one is an error under the other,
-// which is the point of them being two grammars.
-const grammar = csh ? cshParser : parser
-const extensions = csh
+// Each of the three shells has a grammar of its own, so each has a corpus of
+// its own and the three are counted apart. A file written for one is an error
+// under the others, which is the point of them being three grammars.
+const grammar = args.includes("--csh") ? cshParser : args.includes("--fish") ? fishParser : parser
+const extensions = args.includes("--csh")
   ? [".csh", ".tcsh", ".sh"]
-  : [".sh", ".bash", ".ksh", ".zsh", ".command"]
+  : args.includes("--fish")
+    ? [".fish", ".sh"]
+    : [".sh", ".bash", ".ksh", ".zsh", ".command"]
 
 function shellFiles(dir: string): string[] {
   return readdirSync(dir).flatMap(entry => {

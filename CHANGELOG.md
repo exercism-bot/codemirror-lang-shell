@@ -17,8 +17,15 @@ language `if`, `while` and `@` take, the switch and foreach statements, `set`
 and `setenv`, and the modifiers a variable is hung with. It is not a dialect of
 the shell command language and is not read as one.
 
+fish has a grammar of its own too, `fishLanguage`. It is the shortest of the
+three: fish threw out word splitting, heredocs, `${}`, backticks and the
+subshell, and gave every block the same `end`. What it added is a `[` that
+opens a subscript where it touches a word and names the test command where it
+does not.
+
 The corpus of 754 Rosetta Code shell scripts now parses 93.50% clean, up from
-90.58%, and 12 of its 13 csh files parse clean under the csh grammar.
+90.58%. 12 of its 13 csh files parse clean under the csh grammar, and all 21
+fish files under the fish one.
 
 ## 0.1.0 (2026-07-27)
 

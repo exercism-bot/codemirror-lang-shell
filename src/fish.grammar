@@ -1,0 +1,243 @@
+// fish, for the Lezer parser system.
+//
+// fish is the third shell in this package and the one that looks least like
+// the other two. It kept the word layer and threw out most of what makes the
+// word layer hard. There is no word splitting, so `set x "a b"` is one word
+// wherever it is used afterwards. There are no heredocs. There is no `${}`,
+// no `$(())`, no backticks and no subshell: a parenthesis means a command
+// whose output stands in for it, everywhere, and that is the only thing it
+// means. Every block ends with `end`.
+//
+// What is left is the same three questions the other two grammars in this
+// package answer, and `fish-tokens.ts` answers them the same way.
+//
+//   * A word is a run of pieces that touch, closed by a token of no width
+//     produced where the shell would end one.
+//
+//   * A reserved word is only reserved where a command may start, so `echo
+//     end` prints a word and the `end` on its own line closes the block.
+//
+//   * A newline ends a command where a command can end, and is skipped
+//     everywhere else.
+//
+// It adds one of its own. A `[` opens a subscript where it touches the thing
+// it indexes, and is the name of the test command where it stands apart from
+// one: `$argv[1]` against `[ -f $file ]`. The tokenizer decides between them,
+// so the parser is never offered both.
+
+@precedence {
+  pipe @left,
+  andor @left
+}
+
+@top Script { statement* }
+
+statement { list terminator }
+
+terminator { Terminator | Background | insertedTerminator }
+
+statements { statement+ }
+
+// ── Lists and pipelines ───────────────────────────────────────────────────────
+
+list {
+  command |
+  Pipeline { list !pipe PipeOp list } |
+  LogicalList { list !andor (AndOp | OrOp) list }
+}
+
+// `and`, `or` and `not` are commands taking a command, rather than punctuation
+// between two of them. `test -f $file; or return` is how fish is written, and
+// the `&&` it also accepts came later.
+command { Decorated | SimpleCommand | compound Redirect* }
+
+Decorated { (And | Or | Not) command }
+
+compound {
+  IfStatement |
+  WhileStatement |
+  ForStatement |
+  SwitchStatement |
+  FunctionDefinition |
+  BeginBlock
+}
+
+// ── Simple commands ───────────────────────────────────────────────────────────
+
+SimpleCommand { CommandName commandSuffix* }
+
+commandSuffix { Word | Redirect }
+
+// `2>&1` names where the output goes on its own, and every other redirection
+// names a file after the operator.
+Redirect { RedirectOp Word | RedirectFd }
+
+// ── Compound commands ─────────────────────────────────────────────────────────
+
+// The condition is a command, and it is the first one after the `if`. Nothing
+// marks where it stops, because nothing has to: it stops where any command
+// does, and everything after it is the body.
+IfStatement { If Condition statements? elseTail? End }
+
+Condition { list terminator }
+
+// `else if` is one line and an `else` on its own is another, so the line ending
+// is what tells a continued conditional from a nested one. No other shell here
+// can be read that way, and fish can because it has no `then`.
+elseTail {
+  ElifClause { Else If Condition statements? elseTail? } |
+  ElseClause { Else terminator statements? }
+}
+
+WhileStatement { While Condition statements? End }
+
+ForStatement { For VariableName In Word* terminator statements? End }
+
+SwitchStatement { Switch Word terminator CaseClause* End }
+
+CaseClause { Case Word* terminator statements? }
+
+// `function name -d "what it does"`. What follows the name is the same options
+// and words any other command takes.
+FunctionDefinition { Function FunctionName commandSuffix* terminator statements? End }
+
+BeginBlock { Begin terminator? statements? End }
+
+// ── Words ─────────────────────────────────────────────────────────────────────
+
+@skip {} {
+  Word { wordPart+ wordEnd }
+  CommandName { wordPart+ wordEnd }
+  FunctionName { wordPart+ wordEnd }
+  VariableName { wordPart+ wordEnd }
+
+  String { '"' stringPart* '"' }
+
+  // `$argv[1]`, `$argv[2..-1]` and `$argv[1 3..-1 2]`, which is a list of
+  // indices rather than one, and `doors[$i]` in a `set`, where what is indexed
+  // is a name rather than an expansion. A subscript is a piece of the word it
+  // ends and not a rule wrapped around what it indexes, because fish will index
+  // any of them. What is inside is left as the text it is, for the reason the
+  // sh grammar in this package leaves a bracket expression alone: it is
+  // arithmetic, in a language that has none.
+  Subscript { SubscriptOpen subscriptPart* SubscriptClose }
+}
+
+wordPart {
+  wordText |
+  bracketText |
+  Glob |
+  Escape |
+  String |
+  RawString |
+  SimpleExpansion |
+  CommandSubstitution |
+  DollarSubstitution |
+  Subscript |
+  Dollar
+}
+
+// A bare parenthesis inside double quotes is a parenthesis. fish substitutes a
+// command in a string only where a `$` asks it to, which is the one place the
+// two spellings mean different things.
+stringPart { stringText | Escape | SimpleExpansion | DollarSubstitution | Subscript | Dollar }
+
+subscriptPart { subscriptText | SimpleExpansion | CommandSubstitution | DollarSubstitution }
+
+// Written outside the block above, because it holds commands rather than text
+// and needs the ordinary skipping back. A word may sit inside a substitution
+// inside a word, as deep as anyone cares to nest it.
+CommandSubstitution { "(" statements ")" }
+
+DollarSubstitution[@name=CommandSubstitution] { DollarParen statements ")" }
+
+@skip { space | Comment | blankLine }
+
+// ── Tokens from the tokenizer ─────────────────────────────────────────────────
+
+@external tokens reservedWords from "./fish-tokens" {
+  If[@name="if"],
+  Else[@name="else"],
+  End[@name="end"],
+  While[@name="while"],
+  For[@name="for"],
+  In[@name="in"],
+  Switch[@name="switch"],
+  Case[@name="case"],
+  Function[@name="function"],
+  Begin[@name="begin"],
+  And[@name="and"],
+  Or[@name="or"],
+  Not[@name="not"]
+}
+
+@external tokens terminators from "./fish-tokens" { Terminator, insertedTerminator, blankLine }
+
+@external tokens comments from "./fish-tokens" { Comment }
+
+@external tokens words from "./fish-tokens" { wordEnd }
+
+// A `[` is a subscript where it touches what it indexes and an ordinary letter
+// where it does not. Exactly one of the two is produced, so the parser never
+// has to choose.
+@external tokens brackets from "./fish-tokens" { SubscriptOpen, SubscriptClose, bracketText }
+
+// ── Tokens ────────────────────────────────────────────────────────────────────
+
+@tokens {
+  space { $[ \t\r]+ | "\\" $[ \t\r]* "\n" }
+
+  // Everything that is not a metacharacter, a quote, a `$`, a backslash or a
+  // wildcard. `#`, `=`, `{`, `}` and `,` are ordinary letters in a word: fish
+  // needs no `=` for its assignments, and its brace expansion is left as the
+  // text it expands from.
+  wordText { ![ \t\r\n;&|()<>"'$\\*?\[\]]+ }
+
+  stringText { !["\\$]+ }
+
+  // A subscript holds spaces, because `$argv[1 3..-1 2]` is one subscript
+  // naming four indices.
+  subscriptText { ![\]\n$()]+ }
+
+  // `**` descends into directories, where `*` stays in one.
+  Glob { "**" | $[*?] }
+
+  Escape { "\\" ![] }
+
+  // Only `\'` and `\\` mean anything inside single quotes. Everything else is
+  // the two characters it looks like.
+  RawString { "'" (![\\'] | "\\" ![])* "'" }
+
+  // `$name`, `$1`, and `$$name`, which reads the variable whose name is in the
+  // variable. fish has no `${}` at all.
+  SimpleExpansion { "$"+ ($[a-zA-Z_] $[a-zA-Z0-9_]* | $[0-9]+) }
+
+  DollarParen[@name="$("] { "$(" }
+
+  Dollar { "$" }
+
+  // `>>`, `>?` for the form that refuses to clobber, and `&>` for both outputs
+  // at once. `^` was the old spelling of `2>` and fish 3 dropped it, so it is
+  // left as the ordinary letter it now is.
+  RedirectOp { $[0-9]? (">>" | ">" | "<") "?"? | "&>>" | "&>" }
+
+  RedirectFd[@name=RedirectOp] { $[0-9]? (">>" | ">" | "<") "&" $[0-9] }
+
+  PipeOp { "&|" | "|" }
+  Background { "&" }
+
+  // fish took `&&` and `||` from the shell command language in version 3, and
+  // they mean what `and` and `or` mean.
+  AndOp { "&&" }
+  OrOp { "||" }
+
+  "(" ")" '"'
+
+  @precedence { space, Escape }
+  @precedence { RedirectFd, RedirectOp, wordText }
+  @precedence { RedirectOp, AndOp, Background }
+  @precedence { OrOp, PipeOp }
+  @precedence { DollarParen, SimpleExpansion, Dollar }
+}
+
+@detectDelim
