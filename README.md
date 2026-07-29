@@ -14,6 +14,9 @@ wrong in both directions. `echo a=b` comes out as an assignment. The `done` in
 `while true; do echo done; done` comes out as a keyword, when it is the word
 the loop prints.
 
+Written in part for [CodinCod](https://codincod.com/), a competitive coding
+platform, where it colours the editor people solve puzzles in.
+
 This code is released under an
 [MIT license](https://codeberg.org/reeven/codemirror-lang-shell/src/branch/master/LICENSE).
 
