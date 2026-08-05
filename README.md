@@ -233,9 +233,9 @@ the C shell, and `fishLanguage`, `fishCompletion` and `fishParser` for fish.
 ## Testing it on your own code
 
 ```
-node test/corpus.ts path/to/your/scripts
-node test/corpus.ts path/to/your/csh/scripts --csh
-node test/corpus.ts path/to/your/fish/scripts --fish
+npm run corpus -- path/to/your/scripts
+npm run corpus:csh -- path/to/your/csh/scripts
+npm run corpus:fish -- path/to/your/fish/scripts
 ```
 
 It prints the files that failed, the first line of each that did, and the
