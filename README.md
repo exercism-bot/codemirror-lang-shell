@@ -240,4 +240,5 @@ npm run corpus:fish -- path/to/your/fish/scripts
 
 It prints the files that failed, the first line of each that did, and the
 proportion that came out clean. The corpus itself is not included; Rosetta Code
-is CC BY-SA and cannot be redistributed under this licence.
+is under the GNU Free Documentation License 1.2 and cannot be redistributed
+under this one.
