@@ -35,6 +35,7 @@
     "prepare": "npm run build",
     "test": "npm run build && node --test \"test/*.test.ts\"",
     "corpus": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
+    "fuzz": "npm run build && node ../lezer-survey/src/cli.ts fuzz",
     "gaps": "npm run build && node ../lezer-survey/src/cli.ts gaps --group parent",
     "corpus:csh": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent --parser dist/index.js#cshParser --ext .csh,.tcsh,.sh",
     "corpus:fish": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent --parser dist/index.js#fishParser --ext .fish,.sh"
