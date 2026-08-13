@@ -34,7 +34,7 @@
     "build-debug": "lezer-generator src/shell.grammar --names -o src/parser.js && lezer-generator src/csh.grammar --names -o src/csh-parser.js && lezer-generator src/fish.grammar --names -o src/fish-parser.js && cm-buildhelper src/shell.ts",
     "prepare": "npm run build",
     "test": "npm run build && node --test \"test/*.test.ts\"",
-    "corpus": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
+    "measure": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
     "fuzz": "npm run build && node ../lezer-survey/src/cli.ts fuzz",
     "gaps": "npm run build && node ../lezer-survey/src/cli.ts gaps --group parent",
     "corpus:csh": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent --parser dist/index.js#cshParser --ext .csh,.tcsh,.sh",
