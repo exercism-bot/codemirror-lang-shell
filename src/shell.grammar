@@ -95,7 +95,12 @@ command {
   compound Redirect*
 }
 
-compound {
+compound { compoundBody | AnonymousFunction }
+
+// What a function body may be. The anonymous function below is deliberately not
+// one of them: `function f () { }` would otherwise read as a name followed by a
+// nameless function, which is the same characters and a different program.
+compoundBody {
   Subshell |
   Group |
   IfStatement |
@@ -244,7 +249,19 @@ FunctionDefinition {
   Function FunctionName ("(" ")")? functionBody
 }
 
-functionBody { compound }
+// zsh lets the name be left out, which defines the function and runs it at
+// once. A file that opens with `() {` is using it to keep its own variables to
+// itself. Nothing else may open with an empty pair of parentheses, since a
+// subshell has to hold a command, so the two readings never meet. The words
+// after the body are what the call is given, and `() { ... } "$@"` hands the
+// script's own arguments straight through.
+//
+// The body is a brace group and nothing else. A named function may be a loop
+// or a subshell as well, and allowing that here would leave the words after a
+// one-command `if` body belonging to either the `if` or the call.
+AnonymousFunction[@name=FunctionDefinition] { "(" ")" Group Word* }
+
+functionBody { compoundBody }
 
 // ── The conditional expression ────────────────────────────────────────────────
 
