@@ -80,6 +80,30 @@ cd
 
 Script(SimpleCommand(CommandName,Word,Word))
 
+# An expansion with flags on it need name nothing
+
+echo ${(%):-%N}
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ExpansionFlags,ParamOp))))
+
+# What the flags apply to may be a quoted value
+
+remotes=(${(f)"$(git remote)"})
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,ArrayLiteral("(",Word(ParameterExpansion("${",ExpansionFlags,String("\"",CommandSubstitution("$(",SimpleCommand(CommandName,Word),")"),"\""))),")"))))
+
+# A `~` says to read what comes out as a pattern
+
+[[ $key == (${~forbidden}) ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondBinary(CondPrimary(Word(SimpleExpansion)),CondOp,CondGroup("(",CondPrimary(Word(ParameterExpansion("${",ParamOp,ParamName))),")")),"]]"))
+
 # A function with no name is defined and run where it stands
 
 () {

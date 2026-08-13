@@ -146,3 +146,11 @@ ls @(a|b).txt
 ==>
 
 Script(SimpleCommand(CommandName,Word(ExtGlob(ExtGlobStart,PipeOp,")"))))
+
+# The value asked for in some other form
+
+echo ${x@Q} "${!prefix_@}"
+
+==>
+
+Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParamName,ParamOp)),Word(String("\"",ParameterExpansion("${",ParamOp,ParamName,ParamOp),"\""))))

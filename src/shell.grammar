@@ -345,8 +345,12 @@ ArithSubscript { "[" arith "]" }
 
   String { '"' stringPart* '"' }
 
+  // The second line is an expansion with no name in it. zsh applies the flags
+  // to a value rather than to a parameter, and `${(%):-%N}` asks the prompt
+  // machinery for the name of the running script without naming anything.
   ParameterExpansion {
-    "${" ExpansionFlags? ParamOp? (expansionName expansionTail* (ParamOp expansionArg?)?)? "}"
+    "${" ExpansionFlags? ParamOp? (expansionName expansionTail* (ParamTailOp expansionArg?)?)? "}" |
+    "${" ExpansionFlags? ParamOp namelessArg "}"
   }
 
   // The same expansion again, for use inside `$(( ))`. A rule may only be
@@ -356,7 +360,8 @@ ArithSubscript { "[" arith "]" }
   ArithString[@name=String] { '"' stringPart* '"' }
 
   ArithParameterExpansion[@name=ParameterExpansion] {
-    "${" ExpansionFlags? ParamOp? (arithExpansionName expansionTail* (ParamOp expansionArg?)?)? "}"
+    "${" ExpansionFlags? ParamOp? (arithExpansionName expansionTail* (ParamTailOp expansionArg?)?)? "}" |
+    "${" ExpansionFlags? ParamOp namelessArg "}"
   }
 
   // What is being expanded. zsh lets that be another expansion, so that
@@ -366,8 +371,12 @@ ArithSubscript { "[" arith "]" }
   // hiding behind a switch: a reader of a shell script does not always know
   // which shell wrote it, and reading more than one shell writes costs an
   // editor nothing.
-  expansionName { ParamName | SpecialParam | ParameterExpansion }
-  arithExpansionName { ParamName | SpecialParam | ArithParameterExpansion }
+  // A quoted value is here for the same reason. `${(f)"$(git remote)"}` splits
+  // what a command printed into lines, and the quotes are what stop the shell
+  // splitting it on spaces first, so the flags are applied to a string rather
+  // than to anything with a name.
+  expansionName { ParamName | SpecialParam | ParameterExpansion | String }
+  arithExpansionName { ParamName | SpecialParam | ArithParameterExpansion | ArithString }
 
   Subscript { "[" (subscriptPart | Subscript)* "]" }
 
@@ -383,6 +392,15 @@ ArithSubscript { "[" arith "]" }
   extGlobBranch { wordPart* }
 
   expansionArg { expansionPart+ }
+
+  // What a nameless expansion applies itself to. The piece it opens with is
+  // plain text and nothing else, because everything else that may start an
+  // argument reads as easily as the name being expanded, and a parser deciding
+  // between the two would have to know what the flags meant. Once that piece is
+  // read the question is settled and anything may follow.
+  namelessArg { namelessPart expansionPart* }
+
+  namelessPart { expansionText | Escape | RawString }
 }
 
 wordPart {
@@ -413,10 +431,11 @@ expansionPart {
   Dollar
 }
 
-substitution {
+substitution { ParameterExpansion | plainSubstitution }
+
+plainSubstitution {
   SimpleExpansion |
   CountExpansion |
-  ParameterExpansion |
   ArithmeticExpansion |
   CommandSubstitution |
   Backtick
@@ -541,10 +560,21 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   // `${x:-a}` uses the default when `x` is unset or empty and `${x-a}` only
   // when it is unset, which is a distinction the shell cares about and a
   // parser does not.
-  ParamOp {
+  //
+  // `~` is zsh's, and says to read what comes out as a pattern.
+  ParamOp { paramOp }
+
+  // The same operators after the name, and one more. `@` asks for the value in
+  // some other form: `${x@Q}` quotes it and `${!prefix@}` lists every name that
+  // begins with one. It is a token of its own so that `${@}` stays the special
+  // parameter it is; the two never stand in the same place, so nothing has to
+  // decide between them.
+  ParamTailOp[@name=ParamOp] { paramOp | "@" }
+
+  paramOp {
     ":-" | ":=" | ":?" | ":+" | "-" | "=" | "?" | "+" |
     "##" | "#" | "%%" | "%" | "//" | "/#" | "/%" | "/" |
-    "^^" | "^" | ",," | "," | "!" | ":"
+    "^^" | "^" | ",," | "," | "!" | ":" | "~"
   }
 
   // `>>` appends, `>&` and `<&` move a descriptor, `<<<` is a here-string and
@@ -626,6 +656,9 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   @precedence { ArithAndOp, ArithBitAndOp }
   @precedence { ArithOrOp, ArithBitOrOp }
   @precedence { ParamOp, expansionText }
+  // An expansion that opens with an operator may be naming something or
+  // applying the operator to a value, and the name is the older reading.
+  @precedence { ParamName, SpecialParam, expansionText }
 }
 
 @detectDelim
