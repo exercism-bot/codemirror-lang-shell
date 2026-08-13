@@ -79,3 +79,28 @@ cd
 ==>
 
 Script(SimpleCommand(CommandName,Word,Word))
+
+# `$+name` asks whether a parameter is set, and stands where a variable stands
+
+if (( ! $+commands[git] )); then :; fi
+
+==>
+
+Script(IfStatement(if,ArithmeticCommand("((",ArithUnary(ArithNotOp,ArithVariable(ArithSubscript("[",ArithVariable,"]"))),")",")"),Terminator,then,SimpleCommand(CommandName),Terminator,fi))
+
+# A command may be backgrounded and disowned in one operator
+
+make all &|
+
+==>
+
+Script(SimpleCommand(CommandName,Word),Background)
+
+# Writing past `noclobber` is spelled with a `!`, on any of the writing forms
+
+echo hi >! out
+ls &>>! log
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Redirect(RedirectOp,Word)),Terminator,SimpleCommand(CommandName,Redirect(RedirectOp,Word)))

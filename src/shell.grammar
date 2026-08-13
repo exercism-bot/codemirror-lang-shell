@@ -308,7 +308,10 @@ arith {
   ArithSequence { arith !arithComma "," arith }
 }
 
-ArithVariable { arithName ArithSubscript* }
+// zsh asks whether a parameter is set with `$+name`, and asks it inside
+// arithmetic, so `(( $+commands[git] ))` is how a script says it has a
+// program. It stands where a variable stands and is subscripted like one.
+ArithVariable { (arithName | arithSetName) ArithSubscript* }
 
 ArithSubscript { "[" arith "]" }
 
@@ -527,20 +530,27 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
     "^^" | "^" | ",," | "," | "!" | ":"
   }
 
-  // `>>` appends, `>|` writes past `noclobber`, `>&` and `<&` move a
-  // descriptor, `<<<` is a here-string and `<<` opens a heredoc.
+  // `>>` appends, `>&` and `<&` move a descriptor, `<<<` is a here-string and
+  // `<<` opens a heredoc. Writing past `noclobber` is spelled `>|` here and
+  // `>!` in zsh, and either may be added to any of the writing forms, which is
+  // where the rest of the shapes come from: `&>>!` appends both streams over a
+  // file the shell was told to protect.
   RedirectOp {
-    $[0-9]* (">>" | ">|" | ">&" | "<&" | "<>" | "<<<" | "<<-" | "<<" | ">" | "<") |
-    "&>>" | "&>" |
+    $[0-9]* ((">>" | ">") "&"? clobber? | "<&" | "<>" | "<<<" | "<<-" | "<<" | "<") |
+    "&>" ">"? clobber? |
     "{" $[a-zA-Z_] $[a-zA-Z0-9_]* "}" (">>" | ">" | "<")
   }
+
+  clobber { "|" | "!" }
 
   ProcessSubstitutionStart { "<(" | ">(" }
 
   PipeOp { "|&" | "|" }
   AndOp { "&&" }
   OrOp { "||" }
-  Background { "&" }
+  // zsh backgrounds a command and disowns it in one operator, spelled either
+  // way round. Both end the command exactly as a bare `&` does.
+  Background { "&" | "&|" | "&!" }
 
   CaseTerminator { ";;&" | ";;" | ";&" }
 
@@ -548,6 +558,7 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   CondRegexOp { "=~" }
 
   arithName { $[a-zA-Z_.] $[a-zA-Z0-9_.]* }
+  arithSetName { "$+" $[a-zA-Z_] $[a-zA-Z0-9_]* }
   // A leading dot is a name here rather than a number, because ksh writes the
   // fields of a variable as `.sh.value` and nobody writes `.5` for a half.
   ArithNumber { "0" $[xX] $[0-9a-fA-F]+ | $[0-9]+ ("." $[0-9]*)? }
