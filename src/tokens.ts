@@ -162,10 +162,14 @@ function globQualifierLength(input: InputStream) {
   return 0
 }
 
+// A qualifier is letters and a little punctuation. The `#` is the flag form,
+// `(#qN)` rather than `(N)`, which is what a pattern has to write when the
+// option that allows the short one is off.
 function isQualifierChar(ch: number) {
   return (
     isNameChar(ch) ||
     ch == dot ||
+    ch == hash ||
     ch == dash ||
     ch == plus ||
     ch == 42 /* * */ ||

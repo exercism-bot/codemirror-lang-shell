@@ -1,3 +1,26 @@
+## 0.3.0 (unreleased)
+
+### New features
+
+More of zsh, measured against 6697 shell scripts published by their authors
+rather than the Rosetta Code corpus the earlier releases were written on. That
+corpus went from 93.98% to 96.86% clean.
+
+`(( $+commands[git] ))` is how a script says it has a program, and it was the
+largest single thing this grammar could not read. `&|` backgrounds a command and
+disowns it, and `>!` writes past `noclobber` on any of the writing forms, so
+`&>>!` is an operator too.
+
+A function may have no name. `() { ... } "$@"` defines one and runs it where it
+stands, which is how a plugin keeps its variables to itself.
+
+An expansion may apply a flag to a value it does not name: `${(%):-%N}` asks the
+prompt machinery for the name of the running script, and `${(f)"$(git remote)"}`
+splits what a command printed into lines. `${~var}` reads what comes out as a
+pattern, and a glob qualifier may be written as the flag `(#qN)`.
+
+`${x@Q}` and `${!prefix@}` are bash's, and are read now as well.
+
 ## 0.2.2 (2026-08-06)
 
 The repository link, which npm renders as a link and a browser cannot follow

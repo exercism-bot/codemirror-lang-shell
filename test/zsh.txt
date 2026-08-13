@@ -54,6 +54,14 @@ print -l -- *.txt(D)
 
 Script(SimpleCommand(CommandName,Word,Word,Word(Glob,GlobQualifier)))
 
+# A qualifier may be written as a flag, for when the short form is turned off
+
+print -l -- *.txt(#qN)
+
+==>
+
+Script(SimpleCommand(CommandName,Word,Word,Word(Glob,GlobQualifier)))
+
 # `do` may be terminated like any other word
 
 while read -r; do; :; done
