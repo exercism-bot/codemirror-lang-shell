@@ -35,6 +35,7 @@ import {
   noSpace,
   LineContinuation,
   GlobQualifier,
+  SubscriptOpen,
   ArithOpen
 } from "./parser.terms.js"
 
@@ -131,6 +132,13 @@ export const words = new ExternalTokenizer((input: InputStream, stack: Stack) =>
       input.acceptToken(GlobQualifier, length)
       return
     }
+  }
+  // zsh reaches into an array without braces round it, `$path[1]`. A bracket
+  // opens a glob everywhere else in a word, so this is only asked where the
+  // parser has just read a `$name` and nothing else could follow it.
+  if (input.next == bracketL && stack.canShift(SubscriptOpen)) {
+    input.acceptToken(SubscriptOpen, 1)
+    return
   }
   if (endsWord(input.next) && stack.canShift(wordEnd)) {
     input.acceptToken(wordEnd)

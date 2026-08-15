@@ -408,6 +408,14 @@ ArithSubscript { "[" arith "]" }
 
   Subscript { "[" (subscriptPart | Subscript)* "]" }
 
+  // zsh reaches into an array without braces round it, `$path[1]` and
+  // `$binding[(s: :w)2]`, where every other shell would want `${path[1]}`. A
+  // bracket is a glob everywhere else in a word, so the one that opens this is
+  // asked for by name.
+  SubscriptedExpansion[@name=ParameterExpansion] { SimpleExpansion BareSubscript }
+
+  BareSubscript[@name=Subscript] { SubscriptOpen (subscriptPart | Subscript)* "]" }
+
   // ksh reaches a field of a compound variable with a dot, and reaches one
   // held in an array with `${people[i].name}`. A dot inside a name is part of
   // the name, so only the one after a subscript needs saying.
@@ -433,6 +441,7 @@ ArithSubscript { "[" arith "]" }
 
 wordPart {
   wordText |
+  SubscriptedExpansion |
   LineContinuation |
   Glob |
   ExtGlob |
@@ -445,7 +454,7 @@ wordPart {
   Dollar
 }
 
-stringPart { stringText | Escape | substitution | Dollar }
+stringPart { stringText | Escape | SubscriptedExpansion | substitution | Dollar }
 
 // zsh puts flags in a subscript as well as in an expansion: `$cache[(e)$1]`
 // asks for the value under a key read exactly rather than as a pattern.
@@ -525,7 +534,13 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 
 @external tokens comments from "./tokens" { Comment }
 
-@external tokens words from "./tokens" { wordEnd, noSpace, LineContinuation, GlobQualifier }
+@external tokens words from "./tokens" {
+  wordEnd,
+  noSpace,
+  LineContinuation,
+  GlobQualifier,
+  SubscriptOpen[@name="["]
+}
 
 @external tokens arithCommands from "./tokens" { ArithOpen[@name="(("] }
 
