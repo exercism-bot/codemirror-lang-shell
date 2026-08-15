@@ -20,6 +20,9 @@ import {
   GroupOpen,
   GroupClose,
   CondOpen,
+  CondOp,
+  CondMatchOp,
+  CondRegexOp,
   CondClose,
   NotOp,
   AssignName,
@@ -85,6 +88,10 @@ function endsWord(ch: number) {
     ch == lt ||
     ch == gt
   )
+}
+
+function isLower(ch: number) {
+  return ch >= 97 && ch <= 122
 }
 
 function isNameStart(ch: number) {
@@ -233,6 +240,17 @@ function closesTwice(input: InputStream) {
 
 // ── Reserved words ────────────────────────────────────────────────────────────
 
+// Longest first, so `=~` is not read as the `=` inside it.
+const condOperators: Array<[string, number]> = [
+  ["=~", CondRegexOp],
+  ["==", CondMatchOp],
+  ["!=", CondMatchOp],
+  ["=", CondMatchOp],
+  ["<", CondOp],
+  [">", CondOp],
+  ["-", CondOp]
+]
+
 const keywords: {[name: string]: number} = {
   if: If,
   then: Then,
@@ -264,6 +282,24 @@ const keywords: {[name: string]: number} = {
 // `echo }` prints a brace.
 export const reservedWords = new ExternalTokenizer((input: InputStream, stack: Stack) => {
   const ch = input.next
+  // An operator inside `[[ ]]` has blanks around it, and the same characters
+  // written against a word belong to the word: `[[ $line == *=* ]]` asks
+  // whether a line holds an equals sign, and only the first of the three is an
+  // operator.
+  const before = input.peek(-1)
+  if (isBlank(before) || before == lineFeed) {
+    for (const [text, term] of condOperators) {
+      let at = 0
+      while (at < text.length && input.peek(at) == text.charCodeAt(at)) at++
+      if (at < text.length) continue
+      if (text == "-" && !(isLower(input.peek(1)) && isLower(input.peek(2)))) continue
+      const length = text == "-" ? 3 : text.length
+      if (!blankFollows(input, length) || !stack.canShift(term)) continue
+      input.advance(length)
+      input.acceptToken(term)
+      return
+    }
+  }
   // A brace and a `!` open something only when a space follows. `{x,y}` is a
   // brace expansion and `!=` is a comparison, and neither is a reserved word.
   if (ch == braceL) return takeIf(input, stack, GroupOpen, 1, blankFollows(input, 1))

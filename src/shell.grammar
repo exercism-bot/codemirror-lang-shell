@@ -516,6 +516,9 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   GroupOpen[@name="{"],
   GroupClose[@name="}"],
   CondOpen[@name="[["],
+  CondOp,
+  CondMatchOp[@name=CondOp],
+  CondRegexOp,
   CondClose[@name="]]"],
   NotOp[@name="!"]
 }
@@ -651,9 +654,6 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 
   CaseTerminator { ";;&" | ";;" | ";&" }
 
-  CondOp { "<" | ">" | "-" $[a-z] $[a-z] }
-  CondMatchOp[@name=CondOp] { "==" | "!=" | "=" }
-  CondRegexOp { "=~" }
 
   arithName { $[a-zA-Z_.] $[a-zA-Z0-9_.]* }
   arithSetName { "$+" $[a-zA-Z_] $[a-zA-Z0-9_]* }
@@ -690,7 +690,6 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   @precedence { RedirectOp, wordText }
   @precedence { ExpansionFlags, subscriptText }
 
-  @precedence { CondRegexOp, CondMatchOp, CondOp, wordText }
   @precedence { ArithBasePrefix, ArithNumber, ParamName }
   @precedence { AnsiString, RawString }
   @precedence { "$((", "$(", AnsiString, CountExpansion, SimpleExpansion, "${", Dollar }
@@ -698,7 +697,6 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   @precedence { ProcessSubstitutionStart, RedirectOp }
   @precedence { RedirectOp, "(" }
   @precedence { CaseTerminator, ";" }
-  @precedence { CondRegexOp, CondMatchOp, CondOp }
   @precedence { ArithPowerOp, ArithMulOp }
   @precedence { ArithIncDecOp, ArithAddOp }
   @precedence { ArithShiftOp, ArithRelateOp }
