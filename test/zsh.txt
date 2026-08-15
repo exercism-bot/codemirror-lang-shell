@@ -110,7 +110,7 @@ Script(SimpleCommand(Assignment(AssignName,ArrayLiteral("(",Word(ParameterExpans
 
 ==>
 
-Script(ConditionalExpression("[[",CondBinary(CondPrimary(Word(SimpleExpansion)),CondOp,CondGroup("(",CondPrimary(Word(ParameterExpansion("${",ParamOp,ParamName))),")")),"]]"))
+Script(ConditionalExpression("[[",CondBinary(CondPrimary(Word(SimpleExpansion)),CondOp,CondPrimary(Word(GlobGroup("(",ParameterExpansion("${",ParamOp,ParamName),")")))),"]]"))
 
 # A function with no name is defined and run where it stands
 

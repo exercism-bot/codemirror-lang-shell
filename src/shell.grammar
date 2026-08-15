@@ -272,13 +272,21 @@ ConditionalExpression { CondOpen condition CondClose }
 
 condition {
   CondPrimary { Word+ } |
-  CondBinary { condition !condCompare CondOp condition } |
-  CondMatch { condition !condMatch CondRegexOp (Regex | Word) } |
+  CondBinary {
+    condition !condCompare CondOp condition |
+    // `==`, `=` and `!=` match a pattern rather than compare two strings, so
+    // what stands to the right of one is read as a pattern: `[[ $v ==
+    // (5.<1->*|<6->.*) ]]` asks whether a version is five point one or later.
+    condition !condCompare CondMatchOp CondPattern
+  } |
+  CondMatch { condition !condMatch CondRegexOp (Regex | GlobPattern) } |
   CondAnd { condition !condAnd AndOp condition } |
   CondOr { condition !condOr OrOp condition } |
   CondNegation { !condNot NotOp condition } |
   CondGroup { "(" condition ")" }
 }
+
+CondPattern[@name=CondPrimary] { GlobPattern+ }
 
 // ── Arithmetic ────────────────────────────────────────────────────────────────
 
@@ -339,6 +347,16 @@ ArithSubscript { "[" arith "]" }
   // The same body under four names. A command name and a loop variable are
   // words like any other, and the tree is worth more for saying which is which.
   Word { wordPart+ GlobQualifier? wordEnd }
+
+  // zsh spells a glob group with a bare parenthesis, `(a|b)` matching either of
+  // two, and a number in a range with angle brackets, `<1->` matching one and
+  // upwards. Both stand where a pattern stands and nowhere else, so a pattern
+  // is a word of its own rather than either being a piece of every word.
+  GlobPattern[@name=Word] { globPart+ GlobQualifier? wordEnd }
+
+  globPart { wordPart | GlobGroup | NumRange }
+
+  GlobGroup { "(" (globPart | PipeOp)* ")" }
   CommandName { wordPart+ wordEnd }
   FunctionName { wordPart+ wordEnd }
   VariableName { wordPart+ wordEnd }
@@ -375,8 +393,13 @@ ArithSubscript { "[" arith "]" }
   // what a command printed into lines, and the quotes are what stop the shell
   // splitting it on spaces first, so the flags are applied to a string rather
   // than to anything with a name.
-  expansionName { ParamName | SpecialParam | ParameterExpansion | String }
-  arithExpansionName { ParamName | SpecialParam | ArithParameterExpansion | ArithString }
+  expansionName {
+    ParamName | SpecialParam | ParameterExpansion | String | CommandSubstitution
+  }
+  arithExpansionName {
+    ParamName | SpecialParam | ArithParameterExpansion | ArithString |
+    ArithCommandSubstitution
+  }
 
   Subscript { "[" (subscriptPart | Subscript)* "]" }
 
@@ -522,6 +545,9 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 
   ExtGlobStart { $[?*+@!] "(" }
 
+  // zsh's numeric range, `<1->` and `<-9>` and the bare `<->`.
+  NumRange { "<" $[0-9]* "-" $[0-9]* ">" }
+
   Escape { "\\" ![] }
 
   RawString { "'" ![']* "'" }
@@ -601,7 +627,8 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 
   CaseTerminator { ";;&" | ";;" | ";&" }
 
-  CondOp { "==" | "!=" | "=" | "<" | ">" | "-" $[a-z] $[a-z] }
+  CondOp { "<" | ">" | "-" $[a-z] $[a-z] }
+  CondMatchOp[@name=CondOp] { "==" | "!=" | "=" }
   CondRegexOp { "=~" }
 
   arithName { $[a-zA-Z_.] $[a-zA-Z0-9_.]* }
@@ -637,7 +664,7 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   // which one wins where they do not.
   @precedence { space, Escape }
   @precedence { RedirectOp, wordText }
-  @precedence { CondRegexOp, CondOp, wordText }
+  @precedence { CondRegexOp, CondMatchOp, CondOp, wordText }
   @precedence { ArithBasePrefix, ArithNumber, ParamName }
   @precedence { AnsiString, RawString }
   @precedence { "$((", "$(", AnsiString, CountExpansion, SimpleExpansion, "${", Dollar }
@@ -645,7 +672,7 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   @precedence { ProcessSubstitutionStart, RedirectOp }
   @precedence { RedirectOp, "(" }
   @precedence { CaseTerminator, ";" }
-  @precedence { CondRegexOp, CondOp }
+  @precedence { CondRegexOp, CondMatchOp, CondOp }
   @precedence { ArithPowerOp, ArithMulOp }
   @precedence { ArithIncDecOp, ArithAddOp }
   @precedence { ArithShiftOp, ArithRelateOp }
