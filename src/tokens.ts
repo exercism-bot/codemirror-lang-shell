@@ -16,6 +16,7 @@ import {
   Function,
   Select,
   Time,
+  Always,
   GroupOpen,
   GroupClose,
   CondOpen,
@@ -240,7 +241,8 @@ const keywords: {[name: string]: number} = {
   in: In,
   function: Function,
   select: Select,
-  time: Time
+  time: Time,
+  always: Always
 }
 
 // A reserved word is reserved where a command may start and nowhere else, which

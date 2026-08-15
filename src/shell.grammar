@@ -103,6 +103,7 @@ compound { compoundBody | AnonymousFunction }
 compoundBody {
   Subshell |
   Group |
+  AlwaysBlock |
   IfStatement |
   WhileStatement |
   UntilStatement |
@@ -161,6 +162,10 @@ Redirect { RedirectOp Word }
 Subshell { "(" statements ")" }
 
 Group { GroupOpen statements GroupClose }
+
+// zsh runs the second group whether the first one succeeded or not, which is
+// the shell's answer to a finally clause.
+AlwaysBlock { Group Always Group }
 
 IfStatement {
   If statements
@@ -442,7 +447,9 @@ wordPart {
 
 stringPart { stringText | Escape | substitution | Dollar }
 
-subscriptPart { subscriptText | substitution }
+// zsh puts flags in a subscript as well as in an expansion: `$cache[(e)$1]`
+// asks for the value under a key read exactly rather than as a pattern.
+subscriptPart { subscriptText | substitution | ExpansionFlags }
 
 expansionPart {
   expansionText |
@@ -496,6 +503,7 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   Function[@name="function"],
   Select[@name="select"],
   Time[@name="time"],
+  Always[@name="always"],
   GroupOpen[@name="{"],
   GroupClose[@name="}"],
   CondOpen[@name="[["],
@@ -611,7 +619,8 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   RedirectOp {
     $[0-9]* ((">>" | ">") "&"? clobber? | "<&" | "<>" | "<<<" | "<<-" | "<<" | "<") |
     "&>" ">"? clobber? |
-    "{" $[a-zA-Z_] $[a-zA-Z0-9_]* "}" (">>" | ">" | "<")
+    "{" $[a-zA-Z_] $[a-zA-Z0-9_]* "}"
+      ((">>" | ">") "&"? clobber? | "<&" | "<>" | "<")
   }
 
   clobber { "|" | "!" }
@@ -664,6 +673,8 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   // which one wins where they do not.
   @precedence { space, Escape }
   @precedence { RedirectOp, wordText }
+  @precedence { ExpansionFlags, subscriptText }
+
   @precedence { CondRegexOp, CondMatchOp, CondOp, wordText }
   @precedence { ArithBasePrefix, ArithNumber, ParamName }
   @precedence { AnsiString, RawString }
