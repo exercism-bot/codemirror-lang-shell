@@ -70,10 +70,14 @@ looking for a `;` inside it, since that is a syntax error in an array and the
 punctuation between two commands everywhere else. A field reached through a
 subscript, `${people[i].name}`, comes with them.
 
-Measured against 754 shell scripts from Rosetta Code, 93.50% parse with no
-error node, and every zsh-labelled file does. Of the 49 that do not, most are
-not this shell: 13 are csh and 5 are `rc`. The rest are terminal sessions with
-the prompt still in them, program output saved as source, and files the wiki
+Measured against 19600 scripts published on GitHub, one per repository and
+sifted for the Python, Perl and Ruby that a `.sh` extension also names, 95.35%
+parse with no error node.
+
+Against the 754 scripts on Rosetta Code the figure is 93.50%, and every
+zsh-labelled file among them is clean. Of the 49 that are not, most are not
+this shell: 13 are csh and 5 are `rc`. The rest are terminal sessions with the
+prompt still in them, program output saved as source, and files the wiki
 mangled, where a tab under a `<<-` became spaces or a quote became a
 typographic one.
 
