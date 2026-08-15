@@ -161,7 +161,9 @@ Redirect { RedirectOp Word }
 
 Subshell { "(" statements ")" }
 
-Group { GroupOpen statements GroupClose }
+// The body may be empty, which is what a function stubbed out to be written
+// later looks like.
+Group { GroupOpen statements? GroupClose }
 
 // zsh runs the second group whether the first one succeeded or not, which is
 // the shell's answer to a finally clause.
@@ -494,6 +496,8 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 @skip { space | Comment | HeredocBody | blankLine }
 
 // ── Tokens ────────────────────────────────────────────────────────────────────
+
+@context trackGroups from "./tokens"
 
 @external tokens reservedWords from "./tokens" {
   If[@name="if"],

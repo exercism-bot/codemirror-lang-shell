@@ -146,3 +146,20 @@ ls &>>! log
 ==>
 
 Script(SimpleCommand(CommandName,Word,Redirect(RedirectOp,Word)),Terminator,SimpleCommand(CommandName,Redirect(RedirectOp,Word)))
+
+# A group closes without a `;` before the brace
+
+f() { echo hi }
+
+==>
+
+Script(FunctionDefinition(FunctionName,"(",")",Group("{",SimpleCommand(CommandName,Word),"}")))
+
+# A function stubbed out to be written later holds nothing at all
+
+function print_available_apps {
+}
+
+==>
+
+Script(FunctionDefinition(function,FunctionName,Group("{","}")))

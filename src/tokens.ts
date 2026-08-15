@@ -1,4 +1,4 @@
-import {ExternalTokenizer, InputStream, Stack} from "@lezer/lr"
+import {ContextTracker, ExternalTokenizer, InputStream, Stack} from "@lezer/lr"
 import {
   If,
   Then,
@@ -434,7 +434,11 @@ export const terminators = new ExternalTokenizer((input: InputStream, stack: Sta
     input.next < 0 ||
     input.next == parenR ||
     (input.next == semi && input.peek(1) == semi) ||
-    (input.next == braceR && endsCompound(input))
+    // zsh closes a group without asking for a `;` first: `f() { echo hi }` is
+    // a whole function. bash wants the semicolon, and a file that has one
+    // reads the same either way. A `}` with no group standing open is the
+    // character itself, which `echo done }` prints.
+    (input.next == braceR && (stack.context > 0 || endsCompound(input)))
   ) {
     if (stack.canShift(insertedTerminator)) input.acceptToken(insertedTerminator)
     return
@@ -467,6 +471,19 @@ export const terminators = new ExternalTokenizer((input: InputStream, stack: Sta
   // a `for ((;;))` header, and is left for the grammar's own token.
   else if (newlines) input.acceptToken(blankLine, length)
 }, {contextual: true})
+
+// How many `{` groups the parser stands inside. The question comes up one
+// token before the `}` is read, which is too early to ask the grammar, so the
+// count is kept here.
+export const trackGroups = new ContextTracker<number>({
+  start: 0,
+  shift(depth, term) {
+    if (term == GroupOpen) return depth + 1
+    if (term == GroupClose) return depth > 0 ? depth - 1 : 0
+    return depth
+  },
+  hash: depth => depth
+})
 
 // `f() { if x; then y; fi }` closes without a `;` and `f() { echo hi }` does
 // not, because `}` is a reserved word where a command may start and a plain

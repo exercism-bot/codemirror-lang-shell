@@ -128,3 +128,11 @@ grep foo \
 ==>
 
 Script(SimpleCommand(CommandName,Word,Word))
+
+# A brace with no group open is the character itself
+
+echo }
+
+==>
+
+Script(SimpleCommand(CommandName,Word))
