@@ -163,3 +163,12 @@ function print_available_apps {
 ==>
 
 Script(FunctionDefinition(function,FunctionName,Group("{","}")))
+
+# A subscript asks its question with a flag
+
+(( $widgets[(I)$name] ))
+
+==>
+
+Script(ArithmeticCommand("((",ArithVariable(SimpleExpansion,
+  ArithSubscript("[",SubscriptFlags,ArithVariable(SimpleExpansion),"]")),")",")"))

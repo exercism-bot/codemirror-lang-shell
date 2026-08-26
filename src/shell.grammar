@@ -169,18 +169,21 @@ Group { GroupOpen statements? GroupClose }
 // the shell's answer to a finally clause.
 AlwaysBlock { Group Always Group }
 
+// zsh lets any of these bodies be empty, where every other shell wants a
+// command in it. A branch commented out rather than deleted is what that looks
+// like in a file people keep.
 IfStatement {
   If statements
-  Then statements
+  Then statements?
   ElifClause*
   ElseClause?
   Fi |
   If shortCondition shortBody
 }
 
-ElifClause { Elif statements Then statements }
+ElifClause { Elif statements Then statements? }
 
-ElseClause { Else statements }
+ElseClause { Else statements? }
 
 WhileStatement {
   While statements DoGroup |
@@ -191,7 +194,7 @@ UntilStatement { Until statements DoGroup }
 
 // `do; :; done`. zsh lets the `do` be terminated like any other word, which
 // leaves the list after it one statement shorter than it looks.
-DoGroup { Do terminator? statements Done }
+DoGroup { Do terminator? statements? Done }
 
 // ksh writes the body of a `for` as a brace group, and bash goes along with it.
 // Only a `for` may: the head of a `while` is a list of commands, and a brace
@@ -313,7 +316,6 @@ arith {
   ArithArithmeticExpansion |
   ArithVariable |
   ArithString |
-  SimpleExpansion |
   CountExpansion |
   Backtick |
   ArithParameterExpansion |
@@ -343,9 +345,13 @@ arith {
 // zsh asks whether a parameter is set with `$+name`, and asks it inside
 // arithmetic, so `(( $+commands[git] ))` is how a script says it has a
 // program. It stands where a variable stands and is subscripted like one.
-ArithVariable { (arithName | arithSetName) ArithSubscript* }
+ArithVariable { (arithName | arithSetName | SimpleExpansion) ArithSubscript* }
 
-ArithSubscript { "[" arith "]" }
+// zsh reaches into an array by asking it a question, and writes the question as
+// a flag: `$widgets[(I)zle-*]` is the index of the first widget whose name
+// matches. The flag is a token of its own because a parenthesis here would
+// otherwise open a group.
+ArithSubscript { "[" SubscriptFlags? arith "]" }
 
 // ── Words ─────────────────────────────────────────────────────────────────────
 
@@ -549,7 +555,7 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   SubscriptOpen[@name="["]
 }
 
-@external tokens arithCommands from "./tokens" { ArithOpen[@name="(("] }
+@external tokens arithCommands from "./tokens" { ArithOpen[@name="(("], SubscriptFlags }
 
 @tokens {
   // A newline is not space here. It ends a command, and the tokenizer above

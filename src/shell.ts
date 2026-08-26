@@ -75,7 +75,7 @@ const shellParser = parser.configure({
       SimpleExpansion: t.variableName,
       ParamName: t.variableName,
       SpecialParam: t.special(t.variableName),
-      "ParamOp ExpansionFlags": t.operator,
+      "ParamOp ExpansionFlags SubscriptFlags": t.operator,
       Dollar: t.variableName,
       ArithVariable: t.variableName,
       ArithNumber: t.number,

@@ -154,3 +154,11 @@ echo ${x@Q} "${!prefix_@}"
 ==>
 
 Script(SimpleCommand(CommandName,Word(ParameterExpansion("${",ParamName,ParamOp)),Word(String("\"",ParameterExpansion("${",ParamOp,ParamName,ParamOp),"\""))))
+
+# A pattern keeps the space inside a group, and one written with a backslash
+
+[[ $l =~ ^(.*\ -F)\ *([^ ]*)$ ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondMatch(CondPrimary(Word(SimpleExpansion)),CondRegexOp,Regex),"]]"))

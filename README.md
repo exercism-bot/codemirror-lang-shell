@@ -71,7 +71,7 @@ punctuation between two commands everywhere else. A field reached through a
 subscript, `${people[i].name}`, comes with them.
 
 Measured against 19600 scripts published on GitHub, one per repository and
-sifted for the Python, Perl and Ruby that a `.sh` extension also names, 95.35%
+sifted for the Python, Perl and Ruby that a `.sh` extension also names, 96.48%
 parse with no error node.
 
 Against the 754 scripts on Rosetta Code the figure is 93.50%, and every

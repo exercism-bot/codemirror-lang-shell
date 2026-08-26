@@ -122,3 +122,28 @@ while true; do echo done; done
 
 Script(WhileStatement(while,SimpleCommand(CommandName),Terminator,
   DoGroup(do,SimpleCommand(CommandName,Word),Terminator,done)))
+
+# A branch commented out rather than deleted leaves its body empty
+
+if (( a )); then
+  # nothing here yet
+fi
+
+==>
+
+Script(IfStatement(if,ArithmeticCommand("((",ArithVariable,")",")"),Terminator,then,Comment,fi))
+
+# A case pattern may be broken across lines after its `|`
+
+case $x in
+  --a=*|\
+  --b=*)
+    echo hi
+    ;;
+esac
+
+==>
+
+Script(CaseStatement(case,Word(SimpleExpansion),in,
+  CaseClause(CasePattern(Word(Glob),PipeOp,Word(Glob)),")",
+    SimpleCommand(CommandName,Word),Terminator,CaseTerminator),esac))

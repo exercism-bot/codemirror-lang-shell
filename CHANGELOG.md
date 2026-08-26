@@ -1,3 +1,31 @@
+## 0.6.0 (2026-08-27)
+
+### New features
+
+zsh lets the body of an `if`, an `elif`, an `else` or a `do` be empty, where
+every other shell wants a command in it. A branch commented out rather than
+deleted is what that looks like in a file people keep, and the grammar read the
+`fi` after one as a command and then took the rest of the file for the body.
+This was the largest single thing wrong with the parse: ninety files failed on
+it and each of them failed at its last line.
+
+zsh asks an array a question with a subscript flag, `$widgets[(I)$name]`, and
+arithmetic now reads one. A `$name` inside `(( ))` may be subscripted at all,
+which it could not be before; only a bare name and `$+name` could.
+
+### Bug fixes
+
+A case pattern may be broken across lines. `--a=*|\` and the next line's
+`--b=*)` are one pattern of two words, and the backslash was being read as a
+piece of the word after the `|` rather than as the space it is. A backslash
+joins two lines wherever what precedes it does not already end a word.
+
+The pattern after `=~` keeps a space written `\ `, and every space inside a
+group. bash reads a parenthesis there as the regular expression's own, so
+`[[ $l =~ ^(.*\ -F)\ *([^ ]*)$ ]]` is one pattern rather than four words.
+
+19600 published scripts went from 95.35% to 96.48% clean.
+
 ## 0.3.0 (2026-08-13)
 
 ### New features

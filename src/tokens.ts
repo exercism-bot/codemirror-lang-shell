@@ -38,6 +38,7 @@ import {
   noSpace,
   LineContinuation,
   GlobQualifier,
+  SubscriptFlags,
   SubscriptOpen,
   ArithOpen
 } from "./parser.terms.js"
@@ -67,6 +68,7 @@ const space = 32,
   apostrophe = 39,
   backtick = 96,
   backslash = 92,
+  colon = 58,
   dot = 46
 
 function isBlank(ch: number) {
@@ -119,11 +121,14 @@ export const words = new ExternalTokenizer((input: InputStream, stack: Stack) =>
   // grammar skips it as space, but inside one it is a piece of the word:
   // `echo ab\` and `cd` on the next line pass one argument. What tells the two
   // apart is whether it touches the word, as with `noSpace` below, and a
-  // skipped token cannot also be shifted, so it is produced here.
+  // skipped token cannot also be shifted, so it is produced here. A word is
+  // what it touches, so a `|` or a `;` before it leaves nothing to join to and
+  // the continuation is space again: `--a|\` on one line and `--b)` on the
+  // next is a case pattern of two words.
   if (
     input.next == backslash &&
     input.peek(1) == lineFeed &&
-    !isBlank(input.peek(-1)) &&
+    !endsWord(input.peek(-1)) &&
     stack.canShift(LineContinuation)
   ) {
     input.acceptToken(LineContinuation, 2)
@@ -213,12 +218,48 @@ function isQualifierChar(ch: number) {
 // reading when that fails, which is a thing a parser with no backtracking
 // cannot do. Counting the parens gets the same answer.
 export const arithCommands = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  if (input.next == parenL && stack.canShift(SubscriptFlags)) {
+    const length = subscriptFlagsLength(input)
+    if (length) {
+      input.acceptToken(SubscriptFlags, length)
+      return
+    }
+  }
   if (input.next != parenL || input.peek(1) != parenL) return
   if (!stack.canShift(ArithOpen)) return
   if (input.peek(2) == parenL && !closesTwice(input)) return
   input.advance(2)
   input.acceptToken(ArithOpen)
 }, {contextual: true})
+
+// zsh's subscript flags, the letters that say what a subscript is asking for:
+// `(i)` for an index, `(r)` for the value, `(e)` for a plain match, and the
+// ones that take an argument between two colons, `(s: :w)` and `(ib:i+1:)`.
+// Anything else between the parentheses is a group and not a flag.
+const subscriptFlagLetters = "abeifIkKnNprRswW"
+
+function subscriptFlagsLength(input: InputStream) {
+  let at = 1
+  let letters = 0
+  for (;;) {
+    const ch = input.peek(at)
+    if (ch < 0 || ch == lineFeed) return 0
+    if (ch == parenR) return letters ? at + 1 : 0
+    if (ch == colon) {
+      at++
+      for (;;) {
+        const inner = input.peek(at)
+        if (inner < 0 || inner == lineFeed) return 0
+        at++
+        if (inner == colon) break
+      }
+      continue
+    }
+    if (subscriptFlagLetters.indexOf(String.fromCharCode(ch)) < 0) return 0
+    letters++
+    at++
+  }
+}
 
 // How far ahead the paren count will look. Past that the answer is no, which
 // is the reading that costs less when it is wrong: a subshell holds commands,
@@ -401,15 +442,25 @@ function holdsCommands(input: InputStream, from: number) {
 //
 // That is the shell's own rule as well. A pattern with a space in it has to be
 // quoted, and a quoted one is an ordinary word, which is why this steps aside
-// for a quote or a `$`.
+// for a quote or a `$`. Two spaces are the pattern's own all the same: one
+// written `\ `, and one inside a group, since bash reads a parenthesis here as
+// the regular expression's and keeps what is between them whole.
 export const regexps = new ExternalTokenizer((input: InputStream, stack: Stack) => {
   const first = input.next
   if (first == dollar || first == quote || first == apostrophe) return
   if (first < 0 || isBlank(first) || first == lineFeed || !stack.canShift(Regex)) return
   let length = 0
+  let depth = 0
   for (;;) {
     const ch = input.peek(length)
-    if (ch < 0 || isBlank(ch) || ch == lineFeed) break
+    if (ch < 0 || ch == lineFeed) break
+    if (ch == backslash && input.peek(length + 1) >= 0) {
+      length += 2
+      continue
+    }
+    if (isBlank(ch) && depth == 0) break
+    if (ch == parenL) depth++
+    else if (ch == parenR && depth > 0) depth--
     length++
   }
   input.advance(length)
