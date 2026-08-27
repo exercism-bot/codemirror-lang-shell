@@ -36,6 +36,7 @@
     "test": "npm run build && node --test \"test/*.test.ts\"",
     "measure": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent",
     "fuzz": "npm run build && node ../lezer-survey/src/cli.ts fuzz",
+    "clean": "node ../lezer-survey/src/cli.ts clean ../shell-corpus --oracle \"$PWD/tools/shell-oracle.sh {}\" --reject \"syntax error|unexpected|unmatched|parse error\" --jobs 8",
     "gaps": "npm run build && node ../lezer-survey/src/cli.ts gaps --group parent",
     "corpus:csh": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent --parser dist/index.js#cshParser --ext .csh,.tcsh,.sh",
     "corpus:fish": "npm run build && node ../lezer-survey/src/cli.ts measure --group parent --parser dist/index.js#fishParser --ext .fish,.sh"

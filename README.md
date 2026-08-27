@@ -70,9 +70,11 @@ looking for a `;` inside it, since that is a syntax error in an array and the
 punctuation between two commands everywhere else. A field reached through a
 subscript, `${people[i].name}`, comes with them.
 
-Measured against 19600 scripts published on GitHub, one per repository and
-sifted for the Python, Perl and Ruby that a `.sh` extension also names, 96.48%
-parse with no error node.
+Measured against 19354 scripts published on GitHub, one per repository, sifted
+for the Python, Perl and Ruby that a `.sh` extension also names and then for
+what no shell will parse, 97.16% parse with no error node.
+`tools/shell-oracle.sh` is that second sieve: `bash -n`, `zsh -n` and `sh -n`
+in turn, and a file kept where any of the three reads it.
 
 Against the 754 scripts on Rosetta Code the figure is 93.50%, and every
 zsh-labelled file among them is clean. Of the 49 that are not, most are not

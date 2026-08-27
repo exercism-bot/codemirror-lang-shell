@@ -24,7 +24,18 @@ The pattern after `=~` keeps a space written `\ `, and every space inside a
 group. bash reads a parenthesis there as the regular expression's own, so
 `[[ $l =~ ^(.*\ -F)\ *([^ ]*)$ ]]` is one pattern rather than four words.
 
-19600 published scripts went from 95.35% to 96.48% clean.
+### The corpus
+
+`tools/shell-oracle.sh` is the shells themselves used as an oracle. A `.sh`, a
+`.bash` and a `.zsh` are three languages sharing an extension, so a file is
+turned down only where `bash -n`, `zsh -n` and `sh -n` all refuse it. That is
+272 of 19626, and what goes is not a shell disagreeing with the grammar: it is
+the self-extracting installer with a C program after its last line, the
+terminal session saved with the prompt still in it, the template with `{{ }}`
+where a word belongs.
+
+19626 published scripts read 95.35% clean before any of this. The 19354 the
+shells will parse read 97.16% after it.
 
 ## 0.3.0 (2026-08-13)
 
