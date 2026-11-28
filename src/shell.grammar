@@ -50,6 +50,7 @@
   condOr @left,
 
   // `$(( ))`, `(( ))` and the C-style `for` header.
+  arithJoin @left,
   arithPostfix,
   arithPrefix,
   arithPower @right,
@@ -332,8 +333,13 @@ arith {
     arith !arithBitXor ArithBitXorOp arith |
     arith !arithBitOr ArithBitOrOp arith |
     arith !arithAnd ArithAndOp arith |
-    arith !arithOr ArithOrOp arith
+    arith !arithOr ArithOrOp arith |
+    // `$((a $op b))`, where the operator is held in a variable.
+    arith !arithAdd SimpleExpansion arith
   } |
+  // `$((0x$hex))` and `1$(date +%j)`. Pieces that touch make one operand,
+  // the way they make one word outside arithmetic.
+  ArithConcat { arith !arithJoin arithJoin arith } |
   ArithUnary { !arithPrefix (ArithAddOp | ArithNotOp) arith } |
   ArithPrefix { !arithPrefix ArithIncDecOp arith } |
   ArithPostfix { arith !arithPostfix ArithIncDecOp } |
@@ -556,6 +562,8 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 }
 
 @external tokens arithCommands from "./tokens" { ArithOpen[@name="(("], SubscriptFlags }
+
+@external tokens arithJoins from "./tokens" { arithJoin }
 
 @tokens {
   // A newline is not space here. It ends a command, and the tokenizer above

@@ -40,7 +40,8 @@ import {
   GlobQualifier,
   SubscriptFlags,
   SubscriptOpen,
-  ArithOpen
+  ArithOpen,
+  arithJoin
 } from "./parser.terms.js"
 
 const space = 32,
@@ -230,6 +231,18 @@ export const arithCommands = new ExternalTokenizer((input: InputStream, stack: S
   if (input.peek(2) == parenL && !closesTwice(input)) return
   input.advance(2)
   input.acceptToken(ArithOpen)
+}, {contextual: true})
+
+// Inside arithmetic, two pieces that touch are one operand: `0x$hex` and
+// `1$(date +%j)`. This token has no width and stands between them. It is only
+// produced after a name, a number or a closing bracket, and before a `$`, a
+// backtick or a letter, so that `a+b` and `i++` keep their operators.
+export const arithJoins = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  const before = input.peek(-1)
+  if (!(isNameChar(before) || before == parenR || before == braceR)) return
+  const ch = input.next
+  if (!(ch == dollar || ch == backtick || isNameChar(ch))) return
+  if (stack.canShift(arithJoin)) input.acceptToken(arithJoin)
 }, {contextual: true})
 
 // zsh's subscript flags, the letters that say what a subscript is asking for:
@@ -459,6 +472,12 @@ export const regexps = new ExternalTokenizer((input: InputStream, stack: Stack) 
       continue
     }
     if (isBlank(ch) && depth == 0) break
+    // A quoted piece inside the pattern is matched literally, spaces and all:
+    // `[[ $s =~ [$'\n\r \t'] ]]` is a bracket expression holding four blanks.
+    if (ch == apostrophe || ch == quote) {
+      length = skipQuoted(input, length, length + parenScanLimit, ch)
+      continue
+    }
     if (ch == parenL) depth++
     else if (ch == parenR && depth > 0) depth--
     length++
@@ -489,7 +508,10 @@ export const terminators = new ExternalTokenizer((input: InputStream, stack: Sta
     // a whole function. bash wants the semicolon, and a file that has one
     // reads the same either way. A `}` with no group standing open is the
     // character itself, which `echo done }` prints.
-    (input.next == braceR && (stack.context > 0 || endsCompound(input)))
+    (input.next == braceR && (stack.context > 0 || endsCompound(input))) ||
+    // bash lets a closing word follow a compound command straight away:
+    // `then { echo 0; exit; } fi` needs no `;` before the `fi`.
+    (closingWordAt(input) && endsCompound(input))
   ) {
     if (stack.canShift(insertedTerminator)) input.acceptToken(insertedTerminator)
     return
@@ -572,6 +594,18 @@ function endsCompound(input: InputStream) {
 }
 
 const closingWords = ["fi", "done", "esac"]
+
+// The words that may close or continue a compound command, where one may stand
+// after another compound command with nothing in between.
+const followingWords = ["then", "else", "elif", "fi", "do", "done", "esac"]
+
+function closingWordAt(input: InputStream) {
+  if (!isLower(input.next)) return false
+  return followingWords.some(word => {
+    for (let i = 0; i < word.length; i++) if (input.peek(i) != word.charCodeAt(i)) return false
+    return endsWord(input.peek(word.length))
+  })
+}
 
 // ── Comments ──────────────────────────────────────────────────────────────────
 

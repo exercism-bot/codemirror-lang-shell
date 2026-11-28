@@ -1,0 +1,61 @@
+# A quoted piece inside a regular expression keeps its spaces
+
+[[ $r =~ [$'\n\r \t'] ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondMatch(CondPrimary(Word(SimpleExpansion)),CondRegexOp,Regex),"]]"))
+
+# A closing word may follow a group with no terminator
+
+if x; then { echo 0; exit; } fi
+
+==>
+
+Script(IfStatement(if,SimpleCommand(CommandName),Terminator,then,
+  Group("{",SimpleCommand(CommandName,Word),Terminator,SimpleCommand(CommandName),Terminator,"}"),fi))
+
+# A closing word may follow a subshell with no terminator
+
+while x; do (y) done
+
+==>
+
+Script(WhileStatement(while,SimpleCommand(CommandName),Terminator,
+  DoGroup(do,Subshell("(",SimpleCommand(CommandName),")"),done)))
+
+# Pieces that touch inside arithmetic make one operand
+
+x=$((0X$inp))
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,Word(ArithmeticExpansion("$((",
+  ArithConcat(ArithConcat(ArithNumber,ArithVariable),ArithVariable(SimpleExpansion)),")",")")))))
+
+# A command substitution may touch a number inside arithmetic
+
+(( d=1$(date +%j) - 1 ))
+
+==>
+
+Script(ArithmeticCommand("((",ArithAssignment(ArithVariable,ArithAssignOp,
+  ArithBinary(ArithConcat(ArithNumber,CommandSubstitution("$(",SimpleCommand(CommandName,Word),")")),ArithAddOp,ArithNumber)),")",")"))
+
+# An operator held in a variable
+
+q=$((a $op b))
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,Word(ArithmeticExpansion("$((",
+  ArithBinary(ArithVariable,SimpleExpansion,ArithVariable),")",")")))))
+
+# Operators that touch their operands stay operators
+
+x=$((a+b)); ((i++))
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,Word(ArithmeticExpansion("$((",ArithBinary(ArithVariable,ArithAddOp,ArithVariable),")",")")))),Terminator,
+  ArithmeticCommand("((",ArithPostfix(ArithVariable,ArithIncDecOp),")",")"))
