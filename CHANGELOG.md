@@ -1,3 +1,35 @@
+## Unreleased (Exercism fork)
+
+Published as `@exercism/codemirror-lang-shell`.
+
+### New features
+
+Completion offers the names declared in the file, each only where it is in
+scope: functions, variables, loop variables, the targets of `read` and
+`mapfile`, and the names after `local` and `declare`. After `$` and `${` it
+offers variables and the positional parameters.
+
+Snippets for functions, `if` with `else` and `elif`, both `for` loops,
+`while`, `until`, `case`, `[[ ]]`, `(( ))`, `$(( ))` and `$( )`.
+
+The names after `local`, `declare`, `typeset`, `readonly` and `export` are
+definitions in the tree.
+
+An `if` folds from its `then`.
+
+`bash()` is `shell()` under the shell's usual name.
+
+### Bug fixes
+
+A quoted piece inside a `=~` pattern keeps its spaces: `[[ $s =~ [$' \t'] ]]`.
+
+A closing word may follow a compound command with no `;`: `then { exit; } fi`.
+
+Pieces that touch inside arithmetic are one operand, `$((0x$hex))`, and an
+operator may be held in a variable, `$((a $op b))`.
+
+An extended pattern may start in the middle of a word: `?(.+([0-9]))`.
+
 ## 0.6.0 (2026-08-27)
 
 ### New features

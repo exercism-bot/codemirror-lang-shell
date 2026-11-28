@@ -1,4 +1,20 @@
-# @codincod/codemirror-lang-shell [![NPM version](https://img.shields.io/npm/v/@codincod/codemirror-lang-shell.svg)](https://www.npmjs.org/package/@codincod/codemirror-lang-shell)
+# @exercism/codemirror-lang-shell
+
+This is Exercism's fork of
+[@codincod/codemirror-lang-shell](https://codeberg.org/reeven/codemirror-lang-shell),
+written by CodinCod. Exercism uses it for Bash in the editor on
+[exercism.org](https://exercism.org). Our changes are on the `exercism` branch,
+and `master` follows upstream.
+
+The fork adds completion for the names declared in the file, snippets, and a
+longer list of builtins and common commands. It reads the names after `local`,
+`declare` and `export` as definitions, folds an `if` from its `then`, and parses
+a few more forms found in Exercism's Bash solutions. It also exports `bash()`,
+which is `shell()` under the shell's usual name.
+
+The rest of this README is upstream's.
+
+## @codincod/codemirror-lang-shell
 
 [ [**CHANGELOG**](https://codeberg.org/reeven/codemirror-lang-shell/src/branch/master/CHANGELOG.md) ]
 
@@ -24,7 +40,7 @@ This code is released under an
 
 ```javascript
 import {EditorView, basicSetup} from "codemirror"
-import {shell} from "@codincod/codemirror-lang-shell"
+import {shell} from "@exercism/codemirror-lang-shell"
 
 const view = new EditorView({
   parent: document.body,
@@ -228,6 +244,15 @@ Syntax highlighting, folding for groups, subshells, loop bodies, `case`
 statements and command substitutions, indentation that knows `fi`, `done`,
 `esac`, `}` and `;;` close what came before them, and completion for the
 reserved words, the shell builtins and the variables the shell sets.
+
+In this fork, completion also offers snippets, common commands, and the names
+declared in the file. Functions are offered everywhere. A variable set with
+`local` or `declare` inside a function is offered only inside that function,
+and any other variable everywhere. After `$` and `${` only variables and the
+positional parameters are offered, and inside `(( ))` and `$(( ))` only
+variables. Nothing is offered inside comments or single quotes.
+`localCompletionSource`, `shellKeywordCompletion` and `snippets` are exported
+for use on their own.
 
 `shellLanguage` is exported for use with `LanguageSupport`. `parser` is the
 grammar on its own, without the highlighting props and without the re-entry
