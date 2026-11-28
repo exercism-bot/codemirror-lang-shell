@@ -10,7 +10,8 @@ import {
 } from "@codemirror/language"
 import {styleTags, tags as t} from "@lezer/highlight"
 import {parseMixed} from "@lezer/common"
-import {completeFromList, CompletionSource} from "@codemirror/autocomplete"
+import {CompletionSource} from "@codemirror/autocomplete"
+import {shellKeywordCompletion, localCompletionSource} from "./complete.js"
 import {cshLanguage, cshCompletion} from "./csh.js"
 import {fishLanguage, fishCompletion} from "./fish.js"
 
@@ -46,7 +47,12 @@ const shellParser = parser.configure({
       ArrayLiteral: foldInside,
       CommandSubstitution: foldInside,
       DoGroup: foldInside,
-      CaseStatement: foldInside
+      CaseStatement: foldInside,
+      // An `if` folds from its first `then`, so the condition stays in view.
+      IfStatement: node => {
+        const then = node.getChild("then"), fi = node.getChild("fi")
+        return then && fi ? {from: then.to, to: fi.from} : null
+      }
     }),
     styleTags({
       "if then elif else fi": t.controlKeyword,
@@ -118,40 +124,9 @@ export const shellLanguage = LRLanguage.define({
   }
 })
 
-const keywords =
-  "if then elif else fi for while until do done case esac in function select time"
-    .split(" ")
-    .map(label => ({label, type: "keyword"}))
-
-// The shell builtins. These are the commands that change the shell itself
-// rather than start a program, which is the half of the language a `man` page
-// will not find for you.
-const builtins = [
-  "alias", "bg", "bind", "break", "builtin", "cd", "command", "continue",
-  "declare", "dirs", "disown", "echo", "enable", "eval", "exec", "exit",
-  "export", "false", "fc", "fg", "getopts", "hash", "help", "history", "jobs",
-  "kill", "let", "local", "logout", "mapfile", "popd", "printf", "pushd",
-  "pwd", "read", "readarray", "readonly", "return", "set", "shift", "shopt",
-  "source", "suspend", "test", "times", "trap", "true", "type", "typeset",
-  "ulimit", "umask", "unalias", "unset", "wait"
-].map(label => ({label, type: "function"}))
-
-// The variables the shell sets for you, which are impossible to guess from the
-// language itself.
-const specials = [
-  "BASH", "BASH_VERSION", "BASHPID", "EUID", "FUNCNAME", "GROUPS", "HOME",
-  "HOSTNAME", "IFS", "LANG", "LINENO", "OLDPWD", "OPTARG", "OPTIND", "PATH",
-  "PIPESTATUS", "PPID", "PS1", "PS2", "PWD", "RANDOM", "REPLY", "SECONDS",
-  "SHELL", "SHLVL", "TMPDIR", "UID", "USER"
-].map(label => ({label, type: "constant"}))
-
-/// Autocompletion for the shell's reserved words, builtin commands and the
-/// variables it sets.
-export const shellCompletion: CompletionSource = completeFromList([
-  ...keywords,
-  ...builtins,
-  ...specials
-])
+/// Autocompletion for the shell's keywords, snippets, builtin commands,
+/// common programs and the variables it sets.
+export const shellCompletion: CompletionSource = shellKeywordCompletion
 
 // The shells that are not read by the grammar above, because neither is a
 // dialect of the shell command language: each has a grammar of its own in this
@@ -198,13 +173,13 @@ export interface ShellConfig {
   shell?: Shell | string
 }
 
-/// Shell language support, with completion for the builtins and the variables
-/// the shell sets.
+/// Shell language support, with completion for keywords, snippets, builtins,
+/// the variables the shell sets and the names declared in the file.
 export function shell(config: ShellConfig = {}) {
   const own = ownGrammars[aliases[(config.shell ?? "sh").toLowerCase()] ?? ""]
   const language = own ? own.language : shellLanguage
-  const completion = own ? own.completion : shellCompletion
-  return new LanguageSupport(language, [language.data.of({autocomplete: completion})])
+  const completion = own ? [own.completion] : [shellCompletion, localCompletionSource]
+  return new LanguageSupport(language, completion.map(source => language.data.of({autocomplete: source})))
 }
 
 /// C shell support, for a caller who knows which of the grammars they want.
@@ -217,7 +192,14 @@ export function fish() {
   return shell({shell: "fish"})
 }
 
+/// Bash support. This is `shell()`, named for the shell most scripts are
+/// written for.
+export function bash() {
+  return shell({shell: "bash"})
+}
+
 export {parser}
+export {localCompletionSource, shellKeywordCompletion, snippets} from "./complete.js"
 
 export {cshLanguage, cshCompletion, cshParser} from "./csh.js"
 export {fishLanguage, fishCompletion, fishParser} from "./fish.js"

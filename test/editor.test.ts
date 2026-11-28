@@ -134,3 +134,12 @@ test("a do group folds", () => {
   assert.ok(range, "the loop body should be foldable")
   assert.equal(range!.to, code.indexOf("done"))
 })
+
+test("a conditional folds from its `then`", () => {
+  const code = "if [[ -n $x ]]; then\n  echo a\nelse\n  echo b\nfi\n"
+  const state = EditorState.create({doc: code, extensions: [shell()]})
+  const range = foldable(state, 0, code.indexOf("\n"))
+  assert.ok(range, "the conditional should be foldable")
+  assert.equal(range!.from, code.indexOf("then") + 4)
+  assert.equal(range!.to, code.indexOf("fi\n"))
+})
