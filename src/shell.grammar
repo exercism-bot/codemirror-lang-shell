@@ -124,8 +124,17 @@ compoundBody {
 // assignments sets them in the shell it is written in.
 SimpleCommand {
   commandPrefix+ (CommandName commandSuffix*)? |
-  CommandName commandSuffix*
+  CommandName commandSuffix* |
+  commandPrefix* DeclarationName declarationSuffix*
 }
+
+// `local`, `declare`, `typeset`, `readonly` and `export` declare the names
+// they are given, so each name after one is a definition: `local n=$1 m`
+// declares both `n` and `m`. The tokenizer reads a name with no `=` as a
+// declared name only here, and a word such as `-a` stays a word.
+DeclarationName[@name=CommandName] { declarationWord }
+
+declarationSuffix { Word | Redirect | Assignment | CompoundAssignment | DeclaredName }
 
 commandPrefix { Assignment | CompoundAssignment | Redirect }
 
@@ -542,8 +551,11 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
 @external tokens assignments from "./tokens" {
   AssignName,
   ArrayAssignName[@name=AssignName],
-  CompoundAssignName[@name=AssignName]
+  CompoundAssignName[@name=AssignName],
+  DeclaredName[@name=VariableName]
 }
+
+@external tokens declarations from "./tokens" { declarationWord }
 
 @external tokens regexps from "./tokens" { Regex }
 
@@ -575,7 +587,10 @@ ProcessSubstitution { ProcessSubstitutionStart statements ")" }
   // Everything that is not a metacharacter, a quote, a `$`, a backslash or a
   // wildcard. `#`, `=`, `!`, `[`, `]`, `{` and `}` are ordinary letters in a
   // word; each is special somewhere, and none of them is special here.
-  wordText { ![ \t\r\n;&|()<>"'`$\\*?]+ }
+  // A run of text stops before `+`, `@` and `!`, which are read one at a time,
+  // so that an extended pattern may start in the middle of a word:
+  // `?(.+([0-9]))` is a dot followed by one or more digits.
+  wordText { ![ \t\r\n;&|()<>"'`$\\*?+@!]+ | $[+@!] }
 
   stringText { ![\\"$`]+ }
 

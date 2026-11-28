@@ -120,7 +120,7 @@ Script(ConditionalExpression("[[",CondBinary(CondPrimary(Word(SimpleExpansion)),
 
 ==>
 
-Script(FunctionDefinition("(",")",Group("{",SimpleCommand(CommandName,Word),Terminator,"}"),Word(String("\"",SimpleExpansion,"\""))))
+Script(FunctionDefinition("(",")",Group("{",SimpleCommand(CommandName,Assignment(AssignName,Word)),Terminator,"}"),Word(String("\"",SimpleExpansion,"\""))))
 
 # `$+name` asks whether a parameter is set, and stands where a variable stands
 

@@ -41,7 +41,9 @@ import {
   SubscriptFlags,
   SubscriptOpen,
   ArithOpen,
-  arithJoin
+  arithJoin,
+  DeclaredName,
+  declarationWord
 } from "./parser.terms.js"
 
 const space = 32,
@@ -409,7 +411,15 @@ export const assignments = new ExternalTokenizer((input: InputStream, stack: Sta
   }
   if (input.peek(length) == plus && input.peek(length + 1) == eq) length += 2
   else if (input.peek(length) == eq) length += 1
-  else return
+  else {
+    // `local m` declares `m` with no value. Only a declaration builtin has
+    // room for this token, so `echo m` stays a word.
+    if (endsWord(input.peek(length)) && stack.canShift(DeclaredName)) {
+      input.advance(length)
+      input.acceptToken(DeclaredName)
+    }
+    return
+  }
   // ksh's `typeset -T Point_t=( ... )` names a type, and what the parentheses
   // hold is commands rather than words: field declarations and the functions
   // that are the type's methods. Which of the two this is can be read off the
@@ -427,6 +437,22 @@ export const assignments = new ExternalTokenizer((input: InputStream, stack: Sta
   else return
   input.advance(length)
   input.acceptToken(term)
+}, {contextual: true})
+
+// The builtins that declare the names they are given. A redirection or a
+// prefix assignment may come before one, and the name has to stand alone:
+// `local=1` assigns a variable called `local`.
+const declarationBuiltins = ["local", "declare", "typeset", "readonly", "export"]
+
+export const declarations = new ExternalTokenizer((input: InputStream, stack: Stack) => {
+  if (!isLower(input.next)) return
+  let length = 0,
+    word = ""
+  while (isNameChar(input.peek(length))) word += String.fromCharCode(input.peek(length++))
+  if (declarationBuiltins.indexOf(word) < 0 || !endsWord(input.peek(length))) return
+  if (!stack.canShift(declarationWord)) return
+  input.advance(length)
+  input.acceptToken(declarationWord)
 }, {contextual: true})
 
 // Whether the parenthesis at `from` closes over something with a `;` in it,

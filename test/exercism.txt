@@ -59,3 +59,30 @@ x=$((a+b)); ((i++))
 
 Script(SimpleCommand(Assignment(AssignName,Word(ArithmeticExpansion("$((",ArithBinary(ArithVariable,ArithAddOp,ArithVariable),")",")")))),Terminator,
   ArithmeticCommand("((",ArithPostfix(ArithVariable,ArithIncDecOp),")",")"))
+
+# A declaration builtin declares the names it is given
+
+local n=$1 m; declare -a arr=(1 2); echo m
+
+==>
+
+Script(SimpleCommand(CommandName,Assignment(AssignName,Word(SimpleExpansion)),VariableName),Terminator,
+  SimpleCommand(CommandName,Word,Assignment(AssignName,ArrayLiteral("(",Word,Word,")"))),Terminator,
+  SimpleCommand(CommandName,Word))
+
+# A declaration builtin's name may be assigned like any other
+
+local=1
+
+==>
+
+Script(SimpleCommand(Assignment(AssignName,Word)))
+
+# An extended pattern may start in the middle of a word
+
+[[ $1 == ?(.+(a)) ]]
+
+==>
+
+Script(ConditionalExpression("[[",CondBinary(CondPrimary(Word(SimpleExpansion)),CondOp,
+  CondPrimary(Word(ExtGlob(ExtGlobStart,ExtGlob(ExtGlobStart,")"),")")))),"]]"))
