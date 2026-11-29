@@ -9,7 +9,7 @@ The fork adds completion for the names declared in the file, snippets, and a
 longer list of builtins and common commands. It reads the names after `local`,
 `declare` and `export` as definitions, folds an `if` from its `then`, and parses
 a few more forms found in Exercism's Bash solutions. It also exports `bash()`,
-which is `shell()` under the shell's usual name.
+an alias for `shell()`.
 
 The rest of this README is upstream's.
 
