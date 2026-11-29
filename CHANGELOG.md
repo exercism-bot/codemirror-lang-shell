@@ -74,7 +74,7 @@ shells will parse read 97.16% after it.
 ### New features
 
 More of zsh, measured against 6697 shell scripts published by their authors
-rather than the Rosetta Code corpus the earlier releases were written on. That
+rather than the corpus of small task scripts the earlier releases were written on. That
 corpus went from 93.98% to 96.86% clean.
 
 `(( $+commands[git] ))` is how a script says it has a program, and it was the
@@ -131,7 +131,7 @@ subshell, and gave every block the same `end`. What it added is a `[` that
 opens a subscript where it touches a word and names the test command where it
 does not.
 
-The corpus of 754 Rosetta Code shell scripts now parses 93.50% clean, up from
+The corpus of 754 small task scripts now parses 93.50% clean, up from
 90.58%. 12 of its 13 csh files parse clean under the csh grammar, and all 21
 fish files under the fish one.
 
@@ -153,6 +153,6 @@ A backtick substitution is read as one token, because the character that opens
 it is the character that closes it; the commands inside are parsed by handing
 that range back to the same parser.
 
-The grammar was developed against 754 shell scripts from Rosetta Code, of which
+The grammar was developed against 754 small shell task scripts from a public code-sample site, of which
 90.58% parse with no error node. Most of the rest are csh, zsh, `rc`, ksh93
 compound types, or terminal sessions saved with the prompt still in them.

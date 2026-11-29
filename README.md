@@ -3,8 +3,7 @@
 This is Exercism's fork of
 [@codincod/codemirror-lang-shell](https://codeberg.org/reeven/codemirror-lang-shell),
 written by CodinCod. Exercism uses it for Bash in the editor on
-[exercism.org](https://exercism.org). Our changes are on the `exercism` branch,
-and `master` follows upstream.
+[exercism.org](https://exercism.org). Our changes are on the `main` branch.
 
 The fork adds completion for the names declared in the file, snippets, and a
 longer list of builtins and common commands. It reads the names after `local`,
@@ -92,7 +91,7 @@ what no shell will parse, 97.16% parse with no error node.
 `tools/shell-oracle.sh` is that second sieve: `bash -n`, `zsh -n` and `sh -n`
 in turn, and a file kept where any of the three reads it.
 
-Against the 754 scripts on Rosetta Code the figure is 93.50%, and every
+Against 754 small task scripts from a public code-sample site the figure is 93.50%, and every
 zsh-labelled file among them is clean. Of the 49 that are not, most are not
 this shell: 13 are csh and 5 are `rc`. The rest are terminal sessions with the
 prompt still in them, program output saved as source, and files the wiki
@@ -147,7 +146,7 @@ tells a continued conditional from a nested one. Neither of the other two
 grammars here can be read that way, and fish can because it has no `then`.
 
 Every fish file in the corpus parses with no error node, though there are only
-21 of them; Rosetta Code files fish under two headings and one of them is a
+21 of them; that site files fish under two headings and one of them is a
 different language with the same name.
 
 ## What a tokenizer has to settle
@@ -270,6 +269,5 @@ npm run corpus:fish -- path/to/your/fish/scripts
 ```
 
 It prints the files that failed, the first line of each that did, and the
-proportion that came out clean. The corpus itself is not included; Rosetta Code
-is under the GNU Free Documentation License 1.2 and cannot be redistributed
-under this one.
+proportion that came out clean. The corpus itself is not included, because the licence of the task scripts
+does not allow redistribution under this one.
